@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { OrganizerLayout } from '@/components/OrganizerLayout';
 import { PortalLayout } from '@/components/PortalLayout';
 import { SignInModal } from '@/components/SignInModal';
@@ -19,6 +19,7 @@ import { EVENT_THEMES, THEME_IDS } from '@/lib/eventThemes';
 import { EVENT_CATEGORIES } from '@/constants/categories';
 import { getCountryOptions, getStateOptions, getCityOptions, type GeoOption } from '@/lib/geo';
 import { apiUpload } from '@/services/api';
+import type { EventQuestionType } from '@/services/events.service';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -250,32 +251,58 @@ const CreateEventPage = () => {
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
 
-  // ── About Textarea Auto-Resizing ───────────────────────────────────────────
-  const descTextareaRef = useRef<HTMLTextAreaElement>(null);
+  // ── Custom Registration Questions (Google-Forms-style) ─────────────────────
+  interface DraftQuestion {
+    id: string;
+    prompt: string;
+    type: EventQuestionType;
+    options: string[];
+    required: boolean;
+  }
+  const [customQuestions, setCustomQuestions] = useState<DraftQuestion[]>([]);
 
-  const adjustDescHeight = useCallback(() => {
-    const textarea = descTextareaRef.current;
-    if (!textarea) return;
-    const currentScroll = typeof window !== 'undefined' ? window.scrollY : 0;
-    textarea.style.height = 'auto';
-    const nextHeight = Math.max(textarea.scrollHeight + 2, 96);
-    textarea.style.height = `${nextHeight}px`;
-    if (typeof window !== 'undefined' && window.scrollY !== currentScroll) {
-      window.scrollTo(window.scrollX, currentScroll);
-    }
-  }, []);
+  const addQuestion = () =>
+    setCustomQuestions((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        prompt: '',
+        type: 'TEXT',
+        options: ['Option 1', 'Option 2'],
+        required: false,
+      },
+    ]);
 
-  useLayoutEffect(() => {
-    if (!descExpanded) return;
-    adjustDescHeight();
-  }, [form.description, descExpanded, adjustDescHeight]);
+  const updateQuestion = (qId: string, patch: Partial<DraftQuestion>) =>
+    setCustomQuestions((prev) => prev.map((q) => (q.id === qId ? { ...q, ...patch } : q)));
 
-  useEffect(() => {
-    if (!descExpanded) return;
-    const handleResize = () => adjustDescHeight();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [descExpanded, adjustDescHeight]);
+  const removeQuestion = (qId: string) =>
+    setCustomQuestions((prev) => prev.filter((q) => q.id !== qId));
+
+  const addQuestionOption = (qId: string) =>
+    setCustomQuestions((prev) =>
+      prev.map((q) =>
+        q.id === qId ? { ...q, options: [...q.options, `Option ${q.options.length + 1}`] } : q
+      )
+    );
+
+  const updateQuestionOption = (qId: string, idx: number, value: string) =>
+    setCustomQuestions((prev) =>
+      prev.map((q) =>
+        q.id === qId
+          ? { ...q, options: q.options.map((opt, i) => (i === idx ? value : opt)) }
+          : q
+      )
+    );
+
+  const removeQuestionOption = (qId: string, idx: number) =>
+    setCustomQuestions((prev) =>
+      prev.map((q) =>
+        q.id === qId && q.options.length > 1
+          ? { ...q, options: q.options.filter((_, i) => i !== idx) }
+          : q
+      )
+    );
 
   // ── Payout gate ─────────────────────────────────────────────────────────────
   // Warn organizers who are selling paid tickets but have no verified payout
@@ -641,6 +668,29 @@ const CreateEventPage = () => {
     const meetingUrl = form.locationType !== 'IN_PERSON' ? (form.meetingUrl || undefined) : undefined;
     const activeTickets = form.useTicketTypes ? form.ticketTypes.filter((t) => t.isEnabled) : undefined;
 
+    const filledQuestions = customQuestions.filter((q) => q.prompt.trim().length > 0);
+    for (const q of filledQuestions) {
+      if (q.type === 'MULTIPLE_CHOICE' || q.type === 'SELECT') {
+        const validOpts = q.options.map((o) => o.trim()).filter(Boolean);
+        if (validOpts.length < 2) {
+          toast.error(`Multiple-choice question "${q.prompt.trim()}" needs at least 2 options.`);
+          return;
+        }
+      }
+    }
+    const questionsPayload = filledQuestions.map((q, idx) => ({
+      prompt: q.prompt.trim(),
+      type: q.type,
+      options:
+        q.type === 'MULTIPLE_CHOICE' || q.type === 'SELECT'
+          ? q.options.map((o) => o.trim()).filter(Boolean)
+          : q.type === 'YES_NO'
+            ? ['Yes', 'No']
+            : undefined,
+      required: q.required,
+      position: idx,
+    }));
+
     const payload = {
       title: form.title,
       description: form.description,
@@ -671,6 +721,7 @@ const CreateEventPage = () => {
       tags: form.tags ? form.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
       slug: form.slug || undefined,
       communityId: form.communityId || undefined,
+      questions: !isEdit && questionsPayload.length > 0 ? questionsPayload : undefined,
     };
 
     try {
@@ -1173,7 +1224,7 @@ const CreateEventPage = () => {
 
               {/* ── Where ── */}
               <p className={`pt-2 text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                Where
+                Where <span className="text-red-500">*</span>
               </p>
 
               {/* Location — expandable card */}
@@ -1188,7 +1239,6 @@ const CreateEventPage = () => {
                   <MapPin className={`w-4 h-4 shrink-0 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`} />
                   <span className={form.address ? (isDark ? 'text-white' : 'text-neutral-900 font-medium') : (isDark ? 'text-neutral-400' : 'text-neutral-500')}>
                     {form.address ? form.address : 'Add Event Location - In Person'}
-                    <span className="ml-1 text-red-500">*</span>
                   </span>
                   <span className={`ml-auto text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>{locationExpanded ? '▲' : '▼'}</span>
                 </button>
@@ -1343,7 +1393,7 @@ const CreateEventPage = () => {
 
               {/* ── About ── */}
               <p className={`pt-2 text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                About
+                About <span className="text-red-500">*</span>
               </p>
 
               {/* Description — expandable card */}
@@ -1357,31 +1407,33 @@ const CreateEventPage = () => {
                 >
                   <span className={form.description ? (isDark ? 'text-white' : 'text-neutral-900 font-medium') : (isDark ? 'text-neutral-400' : 'text-neutral-500')}>
                     {form.description ? form.description.slice(0, 60) + (form.description.length > 60 ? '…' : '') : 'Add Description'}
-                    <span className="ml-1 text-red-500">*</span>
                   </span>
                   <span className={`ml-auto text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>{descExpanded ? '▲' : '▼'}</span>
                 </button>
                 {descExpanded && (
-                  <textarea
-                    ref={descTextareaRef}
-                    value={form.description}
-                    onChange={(e) => {
-                      set('description', e.target.value);
-                      adjustDescHeight();
-                    }}
-                    onInput={adjustDescHeight}
-                    placeholder="Tell attendees what to expect (schedule, prerequisites, networking)..."
-                    style={{
-                      minHeight: '96px',
-                      overflow: 'hidden',
-                      resize: 'none',
-                    }}
-                    className={`mt-3 w-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed rounded-lg focus:outline-none focus:border-primary/50 resize-none min-h-[96px] overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:!w-0 [&::-webkit-scrollbar]:!h-0 ${
-                      isDark
-                        ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-200 placeholder:text-neutral-500'
-                        : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-900 placeholder:text-neutral-400'
-                    }`}
-                  />
+                  <div className="mt-3 grid">
+                    <div
+                      aria-hidden="true"
+                      className="col-start-1 row-start-1 w-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed border border-transparent rounded-lg min-h-[96px] whitespace-pre-wrap break-words invisible pointer-events-none select-none"
+                    >
+                      {form.description.endsWith('\n') ? `${form.description}\u200b` : form.description || ' '}
+                    </div>
+                    <textarea
+                      value={form.description}
+                      onChange={(e) => set('description', e.target.value)}
+                      placeholder="Tell attendees what to expect (schedule, prerequisites, networking)..."
+                      style={{
+                        minHeight: '96px',
+                        overflow: 'hidden',
+                        resize: 'none',
+                      }}
+                      className={`col-start-1 row-start-1 w-full h-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed rounded-lg focus:outline-none focus:border-primary/50 resize-none min-h-[96px] overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:!w-0 [&::-webkit-scrollbar]:!h-0 ${
+                        isDark
+                          ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-200 placeholder:text-neutral-500'
+                          : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-900 placeholder:text-neutral-400'
+                      }`}
+                    />
+                  </div>
                 )}
               </div>
 
@@ -1774,6 +1826,157 @@ const CreateEventPage = () => {
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* ── Registration Questions (Custom Form) ── */}
+              {!isEdit && (
+                <div className="space-y-2.5 pt-2">
+                  <div className="flex items-center justify-between">
+                    <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                      Registration Form
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addQuestion}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add question
+                    </button>
+                  </div>
+
+                  {customQuestions.length === 0 ? (
+                    <div className="p-4 rounded-[14px] premium-glass-card flex items-center justify-between gap-3">
+                      <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                        Ask attendees custom questions (Yes/No, Short answer, Long answer, Multiple choice).
+                      </p>
+                      <Button type="button" size="sm" variant="outline" onClick={addQuestion} className="h-8 px-3 text-xs shrink-0">
+                        <Plus className="w-3.5 h-3.5 mr-1" /> Add
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {customQuestions.map((q, qIdx) => (
+                        <div key={q.id} className="p-4 rounded-[14px] premium-glass-card space-y-3">
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              value={q.prompt}
+                              onChange={(e) => updateQuestion(q.id, { prompt: e.target.value })}
+                              placeholder={`Question ${qIdx + 1}`}
+                              className={`flex-1 h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                                isDark
+                                  ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                                  : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                              }`}
+                            />
+                            <Select
+                              value={q.type}
+                              onValueChange={(val) =>
+                                updateQuestion(q.id, {
+                                  type: val as EventQuestionType,
+                                  options:
+                                    val === 'MULTIPLE_CHOICE' && q.options.length < 2
+                                      ? ['Option 1', 'Option 2']
+                                      : q.options,
+                                })
+                              }
+                            >
+                              <SelectTrigger className="w-full sm:w-44 h-9 px-3 text-xs rounded-lg">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="TEXT" className="text-xs">Short answer</SelectItem>
+                                <SelectItem value="TEXTAREA" className="text-xs">Long answer</SelectItem>
+                                <SelectItem value="MULTIPLE_CHOICE" className="text-xs">Multiple choice</SelectItem>
+                                <SelectItem value="YES_NO" className="text-xs">Yes / No</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          {q.type === 'TEXT' && (
+                            <p className={`text-[11px] italic px-1 ${isDark ? 'text-neutral-500' : 'text-neutral-400'}`}>
+                              Short answer text
+                            </p>
+                          )}
+                          {q.type === 'TEXTAREA' && (
+                            <p className={`text-[11px] italic px-1 ${isDark ? 'text-neutral-500' : 'text-neutral-400'}`}>
+                              Long answer text
+                            </p>
+                          )}
+                          {q.type === 'YES_NO' && (
+                            <div className="flex gap-2">
+                              {['Yes', 'No'].map((label) => (
+                                <span
+                                  key={label}
+                                  className={`px-3 py-1 rounded-md border text-[11px] font-medium ${
+                                    isDark ? 'border-white/10 text-neutral-300' : 'border-neutral-200 text-neutral-600'
+                                  }`}
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {(q.type === 'MULTIPLE_CHOICE' || q.type === 'SELECT') && (
+                            <div className="space-y-2">
+                              {q.options.map((opt, optIdx) => (
+                                <div key={optIdx} className="flex items-center gap-2">
+                                  <span className={`w-3.5 h-3.5 rounded-full border shrink-0 ${isDark ? 'border-white/30' : 'border-neutral-300'}`} />
+                                  <input
+                                    value={opt}
+                                    onChange={(e) => updateQuestionOption(q.id, optIdx, e.target.value)}
+                                    placeholder={`Option ${optIdx + 1}`}
+                                    className={`flex-1 h-8 px-2.5 rounded-md text-xs focus:outline-none focus:ring-1 focus:ring-primary ${
+                                      isDark
+                                        ? 'bg-black/20 border border-white/10 text-neutral-200'
+                                        : 'bg-neutral-50 border border-neutral-200 text-neutral-900'
+                                    }`}
+                                  />
+                                  {q.options.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeQuestionOption(q.id, optIdx)}
+                                      className="p-1 text-neutral-400 hover:text-red-500"
+                                      aria-label="Remove option"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => addQuestionOption(q.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline pl-5"
+                              >
+                                <Plus className="w-3 h-3" /> Add option
+                              </button>
+                            </div>
+                          )}
+
+                          <div className={`pt-2 flex items-center justify-between border-t ${isDark ? 'border-white/10' : 'border-neutral-200/70'}`}>
+                            <label className={`flex items-center gap-2 text-xs cursor-pointer ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                              <input
+                                type="checkbox"
+                                checked={q.required}
+                                onChange={(e) => updateQuestion(q.id, { required: e.target.checked })}
+                                className="rounded border-border accent-primary"
+                              />
+                              Required
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => removeQuestion(q.id)}
+                              className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-red-500"
+                              aria-label="Delete question"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

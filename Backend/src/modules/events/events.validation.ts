@@ -13,6 +13,14 @@ const locationSchema = z.object({
   placeId: z.string().max(255).optional(),
 });
 
+const eventQuestionInputSchema = z.object({
+  prompt: z.string().trim().min(1, 'Prompt is required').max(500),
+  type: z.enum(['TEXT', 'TEXTAREA', 'SELECT', 'YES_NO', 'MULTIPLE_CHOICE']).default('TEXT'),
+  options: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+  required: z.boolean().optional().default(false),
+  position: z.coerce.number().int().min(0).optional(),
+});
+
 export const createEventSchema = z
   .object({
     title: z.string().min(3, 'Title must be at least 3 characters').max(200).trim(),
@@ -39,6 +47,7 @@ export const createEventSchema = z
     visibility: z.enum(['PUBLIC', 'PRIVATE', 'UNLISTED']).optional().default('PUBLIC'),
     timezone: z.string().max(100).optional().default('UTC'),
     communityId: z.string().uuid().optional(),
+    questions: z.array(eventQuestionInputSchema).max(30).optional(),
     ticketTypes: z
       .array(
         z.object({

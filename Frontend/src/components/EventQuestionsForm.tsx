@@ -47,6 +47,52 @@ export const EventQuestionsForm = ({
               onChange={(e) => set(q.id, e.target.value)}
               required={q.required}
             />
+          ) : q.type === 'YES_NO' ? (
+            <div className="flex gap-2 pt-0.5" role="radiogroup" aria-labelledby={`eq-${q.id}`}>
+              {(['Yes', 'No'] as const).map((opt) => {
+                const selected = answers[q.id] === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => set(q.id, opt)}
+                    className={`flex-1 h-9 rounded-md border text-xs font-medium transition-colors ${
+                      selected
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border bg-background text-foreground hover:bg-muted/50'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          ) : q.type === 'MULTIPLE_CHOICE' && (q.options?.length ?? 0) > 0 ? (
+            <div className="space-y-1.5 pt-0.5" role="radiogroup" aria-labelledby={`eq-${q.id}`}>
+              {(q.options ?? []).map((opt) => {
+                const selected = answers[q.id] === opt;
+                return (
+                  <label
+                    key={opt}
+                    className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs cursor-pointer transition-colors ${
+                      selected
+                        ? 'border-primary bg-primary/10 text-foreground font-medium'
+                        : 'border-border bg-background text-foreground hover:bg-muted/40'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`eq-${q.id}`}
+                      value={opt}
+                      checked={selected}
+                      onChange={() => set(q.id, opt)}
+                      className="accent-primary"
+                    />
+                    <span>{opt}</span>
+                  </label>
+                );
+              })}
+            </div>
           ) : q.type === 'SELECT' && (q.options?.length ?? 0) > 0 ? (
             <UiSelect value={answers[q.id] ?? ''} onValueChange={(v) => set(q.id, v)}>
               <UiSelectTrigger id={`eq-${q.id}`}>

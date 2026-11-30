@@ -1,6 +1,6 @@
 import { apiFetch, apiUpload } from './api';
 import { supabase } from '@/lib/supabase';
-import type { Event, Pagination } from './events.service';
+import type { Event, EventQuestionType, Pagination } from './events.service';
 
 const API_URL = (import.meta.env.VITE_API_URL as string) || 'http://localhost:3000/api/v1';
 
@@ -12,6 +12,14 @@ export interface TicketTypePayload {
   benefits: string[];
   color: string;
   isEnabled: boolean;
+}
+
+export interface EventQuestionInput {
+  prompt: string;
+  type: EventQuestionType;
+  options?: string[];
+  required?: boolean;
+  position?: number;
 }
 
 export interface CreateEventPayload {
@@ -44,6 +52,7 @@ export interface CreateEventPayload {
   timezone?: string;
   ticketTypes?: TicketTypePayload[];
   communityId?: string;
+  questions?: EventQuestionInput[];
 }
 
 export interface AttendeeItem {

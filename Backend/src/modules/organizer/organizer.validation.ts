@@ -61,7 +61,7 @@ export const createAgendaItemSchema = z.object({
 
 const questionFields = {
   prompt: z.string().trim().min(1, 'Prompt is required').max(500),
-  type: z.enum(['TEXT', 'TEXTAREA', 'SELECT']),
+  type: z.enum(['TEXT', 'TEXTAREA', 'SELECT', 'YES_NO', 'MULTIPLE_CHOICE']),
   options: z.array(z.string().trim().min(1).max(200)).max(50),
   required: z.boolean(),
   position: z.coerce.number().int().min(0),
