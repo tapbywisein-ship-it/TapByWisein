@@ -9,6 +9,7 @@ import { LeaveCommunityDialog } from '@/components/LeaveCommunityDialog';
 import { usePublicCommunities, useJoinLeaveCommunity } from '@/hooks/useCommunities';
 import { useConnections } from '@/hooks/useConnections';
 import { getTheme } from '@/lib/eventThemes';
+import { EVENT_CATEGORIES } from '@/constants/categories';
 import { communitiesService, type PublicCommunity } from '@/services/communities.service';
 import {
   Boxes, Users, Search, Share2, UserPlus, Check, Calendar, X, Send, Loader2, AlertCircle,
@@ -25,7 +26,7 @@ export const AllCommunitiesSection = () => {
   // The community the user tapped "Joined" on; leaving waits for them to confirm.
   const [leaveTarget, setLeaveTarget] = useState<PublicCommunity | null>(null);
 
-  const categories = [...new Set((communities ?? []).map((c) => c.category).filter(Boolean))] as string[];
+  const categories = EVENT_CATEGORIES.map((c) => c.label);
   const shown = category ? (communities ?? []).filter((c) => c.category === category) : (communities ?? []);
 
   // Invite-connections modal state

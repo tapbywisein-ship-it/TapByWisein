@@ -9,6 +9,10 @@ import { Label } from '@/components/ui/label';
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { EVENT_CATEGORIES } from '@/constants/categories';
 import { CommunityFeed } from '@/components/CommunityFeed';
 import { AllCommunitiesSection } from '@/components/AllCommunitiesSection';
 import { useMyCommunities, useCreateCommunity } from '@/hooks/useCommunities';
@@ -209,7 +213,21 @@ const CommunitiesPage = () => {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="c-cat">Category (optional)</Label>
-              <Input id="c-cat" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="e.g. Startups" />
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger id="c-cat" className="w-full h-9 text-sm">
+                  <SelectValue placeholder="Select a category..." />
+                </SelectTrigger>
+                <SelectContent position="popper" sideOffset={4} className="max-h-60 w-[var(--radix-select-trigger-width)]">
+                  {EVENT_CATEGORIES.map((c) => (
+                    <SelectItem key={c.id} value={c.label}>
+                      <div className="flex items-center gap-2">
+                        <c.icon className="w-3.5 h-3.5 text-muted-foreground" />
+                        <span>{c.label}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="c-desc">Description (optional)</Label>

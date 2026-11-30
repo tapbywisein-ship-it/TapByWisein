@@ -162,8 +162,12 @@ describe('CreateEvent - Event Type UI', () => {
     expect(screen.queryByText(/Hybrid/i)).not.toBeInTheDocument();
   });
 
-  it('allocates seats by capacity (10/30/60) for multiple tiers', () => {
+  it('hides multiple ticket tiers for free events and allocates seats (10/30/60) for paid tiers', () => {
     renderPage();
+
+    expect(screen.queryByText(/Multiple ticket tiers/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Paid'));
 
     const multiTierLabel = screen.getByText(/Multiple ticket tiers/i);
 

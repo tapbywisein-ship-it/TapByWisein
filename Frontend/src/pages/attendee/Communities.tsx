@@ -13,6 +13,7 @@ import { useAppStore } from '@/store/appStore';
 import { usePublicCommunities, useJoinLeaveCommunity } from '@/hooks/useCommunities';
 import { useConnections } from '@/hooks/useConnections';
 import { getTheme } from '@/lib/eventThemes';
+import { EVENT_CATEGORIES } from '@/constants/categories';
 import { communitiesService, type PublicCommunity } from '@/services/communities.service';
 import {
   Boxes, Users, Search, Share2, UserPlus, Check, Calendar, X, Send, Loader2, AlertCircle,
@@ -42,7 +43,7 @@ const CommunitiesPage = () => {
 
   // Category chips derived from the loaded set; filtering is client-side so
   // switching categories is instant (no refetch).
-  const categories = [...new Set((communities ?? []).map((c) => c.category).filter(Boolean))] as string[];
+  const categories = EVENT_CATEGORIES.map((c) => c.label);
   const shown = category ? (communities ?? []).filter((c) => c.category === category) : (communities ?? []);
 
   // Invite-connections modal state

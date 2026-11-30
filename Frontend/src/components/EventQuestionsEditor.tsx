@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Plus, Trash2, GripVertical } from 'lucide-react';
+import { Trash2, GripVertical } from 'lucide-react';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -117,7 +117,7 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
       )}
 
       <div className="space-y-2 rounded-card border border-dashed border-border p-3">
-        <Label className="text-xs">Prompt</Label>
+        <Label className="text-xs">Question</Label>
         <Input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -163,7 +163,7 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
           onClick={() => add.mutate()}
           disabled={!prompt.trim() || add.isPending}
         >
-          <Plus className="mr-1 h-3.5 w-3.5" /> Add question
+          Add Question
         </Button>
       </div>
     </Surface>

@@ -172,7 +172,7 @@ const MyTickets = () => {
                   </div>
 
                   <div className="flex flex-col items-end gap-2 shrink-0">
-                    {tab !== 'cancelled' && (
+                    {tab !== 'cancelled' && (r.status === 'REGISTERED' || r.status === 'ATTENDED') && (
                       <Button size="sm" variant="outline" onClick={() => setQrFor(r)}>
                         <QrCode className="w-4 h-4 mr-1.5" /> Ticket
                       </Button>

@@ -1516,8 +1516,16 @@ const CreateEventPage = () => {
                               key={String(isPaid)}
                               type="button"
                               onClick={() => {
-                                if (!isPaid) set('ticketPrice', '');
-                                set('isPaid', isPaid);
+                                if (!isPaid) {
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    isPaid: false,
+                                    ticketPrice: '',
+                                    useTicketTypes: false,
+                                  }));
+                                } else {
+                                  set('isPaid', true);
+                                }
                               }}
                               className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all ${
                                 active
@@ -1638,49 +1646,53 @@ const CreateEventPage = () => {
                   </div>
                 </div>
 
-                <div className={isDark ? 'h-px bg-white/10' : 'h-px bg-neutral-150'} />
+                {form.isPaid && (
+                  <>
+                    <div className={isDark ? 'h-px bg-white/10' : 'h-px bg-neutral-150'} />
 
-                {/* Multiple ticket tiers toggle */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p
-                      className={`text-xs font-medium cursor-pointer select-none ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}
-                      onClick={() => {
-                        const next = !form.useTicketTypes;
-                        setForm((prev) => ({
-                          ...prev,
-                          useTicketTypes: next,
-                          ticketTypes: next ? allocateTicketSeats(prev.capacity, prev.ticketTypes) : prev.ticketTypes,
-                        }));
-                      }}
-                    >
-                      Multiple ticket tiers
-                    </p>
-                    <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>Offer VIP, General, and Early bird passes</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !form.useTicketTypes;
-                      setForm((prev) => ({
-                        ...prev,
-                        useTicketTypes: next,
-                        ticketTypes: next ? allocateTicketSeats(prev.capacity, prev.ticketTypes) : prev.ticketTypes,
-                      }));
-                    }}
-                    className={`w-9 h-5 rounded-full relative transition-colors flex-shrink-0 ${
-                      form.useTicketTypes
-                        ? 'bg-primary'
-                        : (isDark ? 'bg-black/40 border border-white/20' : 'bg-neutral-200 border border-neutral-300')
-                    }`}
-                  >
-                    <span className={`absolute top-0.5 w-4 h-4 rounded-full transition-all bg-white shadow-sm ${form.useTicketTypes ? 'right-0.5' : 'left-0.5'}`} />
-                  </button>
-                </div>
+                    {/* Multiple ticket tiers toggle */}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p
+                          className={`text-xs font-medium cursor-pointer select-none ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}
+                          onClick={() => {
+                            const next = !form.useTicketTypes;
+                            setForm((prev) => ({
+                              ...prev,
+                              useTicketTypes: next,
+                              ticketTypes: next ? allocateTicketSeats(prev.capacity, prev.ticketTypes) : prev.ticketTypes,
+                            }));
+                          }}
+                        >
+                          Multiple ticket tiers
+                        </p>
+                        <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>Offer VIP, General, and Early bird passes</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !form.useTicketTypes;
+                          setForm((prev) => ({
+                            ...prev,
+                            useTicketTypes: next,
+                            ticketTypes: next ? allocateTicketSeats(prev.capacity, prev.ticketTypes) : prev.ticketTypes,
+                          }));
+                        }}
+                        className={`w-9 h-5 rounded-full relative transition-colors flex-shrink-0 ${
+                          form.useTicketTypes
+                            ? 'bg-primary'
+                            : (isDark ? 'bg-black/40 border border-white/20' : 'bg-neutral-200 border border-neutral-300')
+                        }`}
+                      >
+                        <span className={`absolute top-0.5 w-4 h-4 rounded-full transition-all bg-white shadow-sm ${form.useTicketTypes ? 'right-0.5' : 'left-0.5'}`} />
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Multi-tier ticket cards */}
-              {form.useTicketTypes && (
+              {form.isPaid && form.useTicketTypes && (
                 <div className="space-y-3">
                   <div
                     className="px-4 py-3 rounded-[14px] space-y-2 premium-glass-card"
