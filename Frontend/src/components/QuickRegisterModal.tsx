@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Calendar, CheckCircle2, MapPin, Tag, Ticket, Users, X } from 'lucide-react';
-import { Surface } from '@/components/Surface';
+import { Calendar, CheckCircle2, Clock, MapPin, Tag, Ticket, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EventQuestionsForm } from '@/components/EventQuestionsForm';
 import { toAnswerList, unansweredRequired, type AnswerMap } from '@/lib/eventQuestions';
@@ -26,6 +25,7 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
   const { data: questions } = useEventQuestions(event.id, true);
   const [step, setStep] = useState<'confirm' | 'success'>('confirm');
   const [registrationId, setRegistrationId] = useState<string | null>(null);
+  const [registrationStatus, setRegistrationStatus] = useState<string>('REGISTERED');
   const [answers, setAnswers] = useState<AnswerMap>({});
   const missingRequired = unansweredRequired(questions, answers);
 
@@ -35,8 +35,11 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
       eventId: event.id,
       answers: answerArr.length > 0 ? answerArr : undefined,
     });
-    const regId = (res as { data?: { registration?: { id?: string } } })?.data?.registration?.id ?? null;
+    const reg = (res as { data?: { registration?: { id?: string; status?: string }; status?: string } })?.data;
+    const regId = reg?.registration?.id ?? null;
+    const status = reg?.registration?.status ?? reg?.status ?? (event.requiresApproval ? 'PENDING_APPROVAL' : 'REGISTERED');
     setRegistrationId(regId);
+    setRegistrationStatus(status);
     setAnswers({});
     setStep('success');
   };
@@ -52,9 +55,9 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
       onClick={(e) => e.target === e.currentTarget && !registerMutation.isPending && onClose()}
     >
       <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="w-full max-w-md">
-        <Surface className="relative">
+        <div className="relative rounded-2xl p-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-white/80 dark:border-white/15 shadow-2xl max-h-[90vh] overflow-y-auto">
           {!registerMutation.isPending && (
-            <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 text-muted-foreground hover:text-foreground">
+            <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white">
               <X className="w-5 h-5" />
             </button>
           )}
@@ -62,19 +65,21 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
           <AnimatePresence mode="wait">
             {step === 'confirm' && (
               <motion.div key="confirm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Ticket className="w-8 h-8 text-primary mb-4" />
-                <h2 className="text-2xl font-semibold text-foreground mb-1">Register for Event</h2>
-                <p className="text-muted-foreground text-sm mb-5">{event.title}</p>
-                <div className="space-y-2 mb-6">
+                <Ticket className="w-8 h-8 text-primary mb-3" />
+                <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">Register for</p>
+                <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-5 leading-snug break-words">
+                  {event.title}
+                </h2>
+                <div className="space-y-2.5 mb-6">
                   {[
                     { icon: Calendar, text: new Date(event.startDate).toLocaleString() },
                     { icon: MapPin, text: event.locationType === 'VIRTUAL' ? 'Online' : (event.city || event.address || 'Venue TBD') },
                     { icon: Tag, text: `Price: ${getRegistrationPricing(event).topLabel}` },
                     { icon: Users, text: `${event.registeredCount ?? 0} of ${event.capacity} registered` },
                   ].map(({ icon: Icon, text }, i) => (
-                    <div key={i} className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <div key={i} className="flex items-center gap-2.5 text-sm font-medium text-neutral-800 dark:text-neutral-200">
                       <Icon className="w-4 h-4 text-primary flex-shrink-0" />
-                      {text}
+                      <span>{text}</span>
                     </div>
                   ))}
                 </div>
@@ -98,34 +103,72 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
 
             {step === 'success' && (
               <motion.div key="success" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
-                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}
-                  className="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle2 className="w-8 h-8 text-primary-foreground" />
-                </motion.div>
-                <h2 className="text-2xl font-semibold text-foreground mb-1">You're registered!</h2>
-                <p className="text-sm text-muted-foreground mb-4">Show your QR code at the gate.</p>
-                <div className="bg-white p-4 rounded-2xl inline-block mb-5">
-                  <QRCodeSVG
-                    value={qrValue}
-                    size={140}
-                    bgColor="#ffffff"
-                    fgColor="#0D0D0D"
-                    level="M"
-                  />
-                </div>
-                <p className="text-[10px] text-muted-foreground mb-5">
-                  Registration ID: {registrationId ?? 'saved'}
-                </p>
-                <div className="flex gap-2">
-                  <Button variant="ghost" className="flex-1" onClick={onClose}>Close</Button>
-                  <Button className="flex-1" asChild>
-                    <Link to={`/event/${event.id}`}>View Ticket</Link>
-                  </Button>
-                </div>
+                {registrationStatus === 'PENDING_APPROVAL' ? (
+                  <>
+                    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}
+                      className="w-16 h-16 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
+                      <Clock className="w-8 h-8" />
+                    </motion.div>
+                    <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-1">Awaiting approval</h2>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-300 mb-6">
+                      Your registration request has been sent to the organizer. You&apos;ll receive your entry ticket once approved.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" className="flex-1" onClick={onClose}>Close</Button>
+                      <Button className="flex-1" asChild>
+                        <Link to={`/event/${event.id}`}>View Event</Link>
+                      </Button>
+                    </div>
+                  </>
+                ) : registrationStatus === 'WAITLISTED' ? (
+                  <>
+                    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}
+                      className="w-16 h-16 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4">
+                      <Clock className="w-8 h-8" />
+                    </motion.div>
+                    <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-1">You&apos;re on the waitlist</h2>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-300 mb-6">
+                      We&apos;ll notify you and issue your ticket if a spot opens up.
+                    </p>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" className="flex-1" onClick={onClose}>Close</Button>
+                      <Button className="flex-1" asChild>
+                        <Link to={`/event/${event.id}`}>View Event</Link>
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200 }}
+                      className="w-16 h-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center mx-auto mb-4">
+                      <CheckCircle2 className="w-8 h-8 text-primary-foreground" />
+                    </motion.div>
+                    <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-1">You&apos;re registered!</h2>
+                    <p className="text-sm text-neutral-600 dark:text-neutral-300 mb-4">Show your QR code at the gate.</p>
+                    <div className="bg-white p-4 rounded-2xl inline-block mb-5 border border-neutral-200">
+                      <QRCodeSVG
+                        value={qrValue}
+                        size={140}
+                        bgColor="#ffffff"
+                        fgColor="#0D0D0D"
+                        level="M"
+                      />
+                    </div>
+                    <p className="text-[10px] text-neutral-500 dark:text-neutral-400 mb-5">
+                      Registration ID: {registrationId ?? 'saved'}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button variant="ghost" className="flex-1" onClick={onClose}>Close</Button>
+                      <Button className="flex-1" asChild>
+                        <Link to={`/event/${event.id}`}>View Ticket</Link>
+                      </Button>
+                    </div>
+                  </>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
-        </Surface>
+        </div>
       </motion.div>
     </motion.div>,
     document.body

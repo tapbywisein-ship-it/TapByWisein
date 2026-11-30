@@ -35,7 +35,7 @@ const TABS = [
   { label: 'Blasts',       to: 'blasts',   end: false },
   { label: 'Coupons',      to: 'coupons',  end: false },
   { label: 'Insights',     to: 'analytics',end: false },
-  { label: 'Matchmaking',  to: 'matchmaking', end: false },
+  // { label: 'Matchmaking',  to: 'matchmaking', end: false }, // hidden for now
   { label: 'Check-in',     to: 'checkin',  end: false },
   { label: 'More',         to: 'more',     end: false },
 ] as const;
