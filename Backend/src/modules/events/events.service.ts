@@ -211,6 +211,22 @@ export class EventsService {
         ticketTypes: dto.ticketTypes ? JSON.parse(JSON.stringify(dto.ticketTypes)) : undefined,
         communityId: dto.communityId ?? null,
         status: 'DRAFT',
+        ...(dto.questions && dto.questions.length > 0 && {
+          questions: {
+            create: dto.questions.map((q, idx) => ({
+              prompt: q.prompt,
+              type: q.type,
+              options:
+                q.type === 'MULTIPLE_CHOICE' || q.type === 'SELECT'
+                  ? (q.options ?? [])
+                  : q.type === 'YES_NO'
+                    ? ['Yes', 'No']
+                    : undefined,
+              required: q.required ?? false,
+              position: q.position ?? idx,
+            })),
+          },
+        }),
       },
       include: { organizer: { select: PUBLIC_ORGANIZER_SELECT } },
     });
