@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/services/api';
-import type { EventQuestion } from '@/services/events.service';
+import type { EventQuestion, EventQuestionType } from '@/services/events.service';
 
 const create = (
   eventId: string,
@@ -35,7 +35,7 @@ interface EventQuestionsEditorProps {
 export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => {
   const qc = useQueryClient();
   const [prompt, setPrompt] = useState('');
-  const [type, setType] = useState<'TEXT' | 'TEXTAREA' | 'SELECT'>('TEXT');
+  const [type, setType] = useState<EventQuestionType>('TEXT');
   const [required, setRequired] = useState(false);
   const [optionsText, setOptionsText] = useState('');
 
@@ -48,7 +48,12 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
 
   const add = useMutation({
     mutationFn: () => {
-      const opts = type === 'SELECT' ? optionsText.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+      const opts =
+        type === 'SELECT' || type === 'MULTIPLE_CHOICE'
+          ? optionsText.split(',').map((s) => s.trim()).filter(Boolean)
+          : type === 'YES_NO'
+            ? ['Yes', 'No']
+            : undefined;
       return create(eventId, { prompt, type, required, options: opts });
     },
     onSuccess: () => {
@@ -123,11 +128,13 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
             <Label className="text-xs">Type</Label>
             <select
               value={type}
-              onChange={(e) => setType(e.target.value as 'TEXT' | 'TEXTAREA' | 'SELECT')}
+              onChange={(e) => setType(e.target.value as EventQuestionType)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm"
             >
-              <option value="TEXT">Short text</option>
-              <option value="TEXTAREA">Long text</option>
+              <option value="TEXT">Short answer</option>
+              <option value="TEXTAREA">Long answer</option>
+              <option value="MULTIPLE_CHOICE">Multiple choice</option>
+              <option value="YES_NO">Yes / No</option>
               <option value="SELECT">Dropdown</option>
             </select>
           </div>
@@ -141,7 +148,7 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
             Required
           </label>
         </div>
-        {type === 'SELECT' && (
+        {(type === 'SELECT' || type === 'MULTIPLE_CHOICE') && (
           <div className="space-y-1">
             <Label className="text-xs">Options (comma-separated)</Label>
             <Input

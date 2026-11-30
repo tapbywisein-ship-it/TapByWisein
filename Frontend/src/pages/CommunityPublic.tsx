@@ -9,7 +9,7 @@ import { LeaveCommunityDialog } from '@/components/LeaveCommunityDialog';
 import { DeleteCommunityDialog } from '@/components/DeleteCommunityDialog';
 import { useAppStore } from '@/store/appStore';
 import { useSeo } from '@/lib/useSeo';
-import { Boxes, Users, Calendar, MapPin, Check, Plus, Sparkles, AlertCircle, Trash2 } from 'lucide-react';
+import { Boxes, Users, Calendar, MapPin, Check, Plus, Sparkles, AlertCircle, Trash2, ArrowLeft } from 'lucide-react';
 
 const CommunityPublicPage = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -95,6 +95,18 @@ const CommunityPublicPage = () => {
 
   return wrap(
     <>
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/communities'))}
+            className="-ml-2 text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
+          </Button>
+        </div>
+
         {/* Community header */}
         <Surface elevated className="space-y-4">
           {/* Wraps on phones: the name keeps at least 10rem and the Follow

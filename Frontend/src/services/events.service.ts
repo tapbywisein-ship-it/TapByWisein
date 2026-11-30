@@ -209,11 +209,13 @@ export interface EventAgendaItem {
   speaker?: { id: string; name: string; avatar: string | null } | null;
 }
 
+export type EventQuestionType = 'TEXT' | 'TEXTAREA' | 'SELECT' | 'YES_NO' | 'MULTIPLE_CHOICE';
+
 export interface EventQuestion {
   id: string;
   eventId: string;
   prompt: string;
-  type: 'TEXT' | 'TEXTAREA' | 'SELECT';
+  type: EventQuestionType;
   options: string[] | null;
   required: boolean;
   position: number;

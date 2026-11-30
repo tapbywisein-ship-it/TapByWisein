@@ -199,24 +199,33 @@ describe('CreateEvent - Event Type UI', () => {
     expect(textarea.value).toBe('');
   });
 
-  it('dynamically expands and shrinks About textarea height based on scrollHeight', () => {
+  it('renders a CSS-grid mirror for stable auto-resizing without JS height oscillation', () => {
     renderPage();
 
     const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
-    let mockScrollHeight = 96;
-    Object.defineProperty(textarea, 'scrollHeight', {
-      configurable: true,
-      get: () => mockScrollHeight,
-    });
+    const mirror = textarea.parentElement?.querySelector('[aria-hidden="true"]') as HTMLDivElement;
+    expect(mirror).toBeInTheDocument();
 
-    // Grow when content increases
-    mockScrollHeight = 240;
-    fireEvent.change(textarea, { target: { value: 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5' } });
-    expect(textarea.style.height).toBe('242px');
+    const longText = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}: Long event description content.`).join('\n');
+    fireEvent.change(textarea, { target: { value: longText } });
+    expect(textarea.value).toBe(longText);
+    expect(mirror.textContent).toBe(longText);
+    expect(textarea.style.height).toBe('');
 
-    // Shrink back to minimum height when content is deleted
-    mockScrollHeight = 40;
     fireEvent.change(textarea, { target: { value: '' } });
-    expect(textarea.style.height).toBe('96px');
+    expect(textarea.value).toBe('');
+    expect(mirror.textContent).toBe(' ');
+  });
+
+  it('allows adding custom registration questions with multiple response formats', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByText(/Add question/i));
+    const promptInput = screen.getByPlaceholderText('Question 1') as HTMLInputElement;
+    expect(promptInput).toBeInTheDocument();
+
+    fireEvent.change(promptInput, { target: { value: 'Are you attending in person?' } });
+    expect(promptInput.value).toBe('Are you attending in person?');
+    expect(screen.getByText('Short answer text')).toBeInTheDocument();
   });
 });
