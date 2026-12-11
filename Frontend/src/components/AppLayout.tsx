@@ -24,20 +24,22 @@ import {
   Calendar, Scan, User as UserIcon,
   LogOut, Plus, Search, Trophy, Users, QrCode, MessageCircle, Ticket,
   Building2, Boxes, X, Menu, Crown, LayoutDashboard, CalendarDays,
+  type LucideIcon,
 } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/services/api';
 import { useSocket } from '@/lib/socket';
 
 // Left-sidebar nav (desktop). `badge` keys map to the live unread/pending counts.
-const navItems = [
+const navItems: Array<{ label: string; icon: LucideIcon; path: string; badge?: 'connect' | 'messages' }> = [
   { label: 'Dashboard',     icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Events',        icon: Calendar,        path: '/events' },
   { label: 'My Calendars',  icon: CalendarDays,    path: '/my-calendar' },
-  { label: 'Connect',       icon: Scan,            path: '/connect',        badge: 'connect' as const },
+  // TEMP DISABLED: Connect, Connections, Communities pages
+  // { label: 'Connect',       icon: Scan,            path: '/connect',        badge: 'connect' as const },
   { label: 'Messages',      icon: MessageCircle,   path: '/messages',       badge: 'messages' as const },
-  { label: 'Connections',   icon: Users,           path: '/connections' },
-  { label: 'Communities',   icon: Boxes,           path: '/communities' },
+  // { label: 'Connections',   icon: Users,           path: '/connections' },
+  // { label: 'Communities',   icon: Boxes,           path: '/communities' },
   { label: 'My Tickets',    icon: Ticket,          path: '/my-tickets' },
   { label: 'FK Score',      icon: Trophy,          path: '/gamification' },
   { label: 'Tap Card',      icon: QrCode,          path: '/apply-card' },
@@ -56,7 +58,7 @@ const bottomNav = [
   { label: 'Events', icon: Calendar, path: '/events' },
   // My Tickets holds the QR ticket shown at the door, so keep it one tap away on phones.
   { label: 'My Tickets', icon: Ticket, path: '/my-tickets' },
-  { label: 'Connect', icon: Scan, path: '/connect' },
+  // { label: 'Connect', icon: Scan, path: '/connect' },
 ];
 
 export const AppLayout = ({ children }: { children: ReactNode }) => {
@@ -122,7 +124,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
                 className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors ${
                   active
                     ? 'bg-accent text-primary font-medium border-l-2 border-primary'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    : 'text-muted-foreground hover:text-primary hover:bg-primary/10'
                 }`}
               >
                 <span className="relative flex-shrink-0">
@@ -149,7 +151,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
             <Link
               to="/organizer/dashboard"
               title="Organizer portal"
-              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
             >
               <Building2 className="w-5 h-5 flex-shrink-0" />
               <span className="whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Organizer portal</span>

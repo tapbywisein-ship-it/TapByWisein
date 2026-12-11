@@ -1381,12 +1381,13 @@ export class EventsService {
     return { discountPct: coupon.discountPct, code: coupon.code };
   }
 
-  async getEventImpactReport(eventId: string) {
+  async getEventImpactReport(eventId: string, viewerId?: string, viewerRole?: string) {
     const event = await prisma.event.findFirst({
-      where: { id: eventId, deletedAt: null, status: { not: 'DRAFT' } },
+      where: { id: eventId, deletedAt: null },
       select: {
         id: true,
         title: true,
+        status: true,
         startDate: true,
         endDate: true,
         city: true,
@@ -1400,6 +1401,9 @@ export class EventsService {
       },
     });
     if (!event) throw new NotFoundError('Event');
+    if (event.status === 'DRAFT' && event.organizerId !== viewerId && viewerRole !== 'ADMIN') {
+      throw new NotFoundError('Event');
+    }
     // Impact reports are a paid organizer feature (no-op while billing is off).
     await assertEntitled(event.organizerId, 'impactReports');
 

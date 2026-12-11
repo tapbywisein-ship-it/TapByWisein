@@ -1,9 +1,12 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Users, CheckCircle2, Link2, Zap, Sparkles, TrendingUp, AlertCircle, Calendar, MapPin } from 'lucide-react';
+import { Users, CheckCircle2, Link2, Zap, Sparkles, TrendingUp, AlertCircle, Calendar, MapPin, ArrowLeft } from 'lucide-react';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
+import { AppBackgroundGrid } from '@/components/AppBackgroundGrid';
+import { NavbarThemeToggle } from '@/components/ThemeToggle';
 import { eventsService } from '@/services/events.service';
+import { useAppStore } from '@/store/appStore';
 
 /**
  * Public, shareable networking-impact report for an event — the sponsor-facing
@@ -12,6 +15,17 @@ import { eventsService } from '@/services/events.service';
  */
 const ImpactReportPage = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const user = useAppStore((s) => s.user);
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else if (id && (user?.role === 'organizer' || user?.role === 'admin')) {
+      navigate(`/organizer/events/${id}/analytics`);
+    } else {
+      navigate(id ? `/e/${id}` : '/');
+    }
+  };
   const { data, isLoading, isError } = useQuery({
     queryKey: ['impact-report', id],
     queryFn: () => eventsService.getEventImpactReport(id!),
@@ -20,8 +34,10 @@ const ImpactReportPage = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-full max-w-2xl px-6 space-y-4 animate-pulse">
+      <div className="min-h-screen bg-background relative flex items-center justify-center">
+        <AppBackgroundGrid />
+        <NavbarThemeToggle />
+        <div className="relative z-10 w-full max-w-2xl px-6 space-y-4 animate-pulse">
           <div className="h-40 rounded-2xl bg-muted/50" />
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[...Array(4)].map((_, i) => <div key={i} className="h-24 rounded-xl bg-muted/50" />)}
@@ -33,16 +49,23 @@ const ImpactReportPage = () => {
 
   if (isError || !data?.data) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-6">
-        <div className="text-center max-w-sm">
+      <div className="min-h-screen bg-background relative flex items-center justify-center px-6">
+        <AppBackgroundGrid />
+        <NavbarThemeToggle />
+        <div className="relative z-10 text-center max-w-sm">
           <AlertCircle className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
           <h1 className="text-lg font-semibold text-foreground">Report unavailable</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             This event's impact report isn't available yet, or the link is invalid.
           </p>
-          <Link to="/" className="mt-4 inline-block text-sm text-primary hover:underline">
-            Go to TapByWisein →
-          </Link>
+          <div className="mt-4 flex flex-col items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handleBack}>
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
+            </Button>
+            <Link to="/" className="text-sm text-primary hover:underline">
+              Go to TapByWisein →
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -73,13 +96,26 @@ const ImpactReportPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-2xl mx-auto px-5 py-8 md:py-12 space-y-6">
-        {/* Brand + share */}
-        <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 text-foreground font-semibold">
-            <Sparkles className="w-4 h-4 text-primary" /> TapByWisein
-          </Link>
+    <div className="min-h-screen bg-background relative">
+      <AppBackgroundGrid />
+      <NavbarThemeToggle />
+      <div className="relative z-10 max-w-2xl mx-auto px-5 py-8 md:py-12 space-y-6">
+        {/* Brand + back + share */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleBack}
+              className="-ml-2 text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
+            </Button>
+            <Link to="/" className="flex items-center gap-2 text-foreground font-semibold">
+              <Sparkles className="w-4 h-4 text-primary" /> TapByWisein
+            </Link>
+          </div>
           <span className="text-xs text-muted-foreground uppercase tracking-wider">Impact Report</span>
         </div>
 

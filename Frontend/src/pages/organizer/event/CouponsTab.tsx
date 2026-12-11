@@ -5,10 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCoupons, useCreateCoupon, useDeleteCoupon } from '@/hooks/useCoupons';
+import { useEventContext } from '@/components/OrganizerEventLayout';
+import { isPaidEvent } from '@/lib/ticketPricing';
 import { Ticket, Plus, Trash2, AlertCircle } from 'lucide-react';
 
 const CouponsTab = () => {
   const { id } = useParams<{ id: string }>();
+  const { event, isLoading: eventLoading } = useEventContext();
+  const paid = isPaidEvent(event);
   const { data: coupons, isLoading, isError } = useCoupons(id!);
   const createMutation = useCreateCoupon(id!);
   const deleteMutation = useDeleteCoupon(id!);
@@ -27,6 +31,18 @@ const CouponsTab = () => {
     });
     setCode(''); setDiscountPct(''); setMaxUses('');
   };
+
+  if (!eventLoading && event && !paid) {
+    return (
+      <Surface className="max-w-2xl text-center py-10">
+        <Ticket className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
+        <p className="text-sm font-medium text-foreground">Coupons are only available for paid events</p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Free events don't require discount codes at checkout.
+        </p>
+      </Surface>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-2xl">

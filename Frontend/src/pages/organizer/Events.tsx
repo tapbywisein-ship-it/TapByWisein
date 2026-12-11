@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { Calendar, Compass, Plus, AlertCircle } from 'lucide-react';
 import { OrganizerLayout } from '@/components/OrganizerLayout';
 import { OrganizerEventRow } from '@/components/OrganizerEventRow';
-import { EventBrowser } from '@/components/EventBrowser';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
 import { useMyOrgEvents } from '@/hooks/useOrganizer';
@@ -28,14 +27,15 @@ const OrganizerEventsPage = () => {
             </p>
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            {/* Browsing is on this page (below Hosting), so just scroll to it. */}
             <Button
+              asChild
               variant="outline"
               size="sm"
               className="flex-1 sm:flex-initial rounded-xl font-medium border-border/80 shadow-xs"
-              onClick={() => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             >
-              <Compass className="w-4 h-4 mr-1.5" /> Browse events
+              <Link to="/events">
+                <Compass className="w-4 h-4 mr-1.5" /> Browse events
+              </Link>
             </Button>
             <Button asChild size="sm" className="flex-1 sm:flex-initial rounded-xl font-semibold shadow-xs">
               <Link to="/organizer/events/create">
@@ -98,9 +98,6 @@ const OrganizerEventsPage = () => {
             </div>
           )}
         </Surface>
-
-        {/* Everyone's events, with the Discover search and filters. */}
-        <EventBrowser id="browse" />
       </div>
     </OrganizerLayout>
   );

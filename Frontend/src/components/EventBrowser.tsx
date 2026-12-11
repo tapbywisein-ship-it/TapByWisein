@@ -136,11 +136,7 @@ export const EventBrowser = ({
   return (
     <section
       id={id}
-      className="event-browser relative rounded-[28px] overflow-hidden bg-[color:var(--eb-bg)] px-5 lg:px-8 pb-10 scroll-mt-6"
-      style={{
-        backgroundImage: 'linear-gradient(to right, var(--eb-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--eb-grid) 1px, transparent 1px)',
-        backgroundSize: '44px 44px',
-      }}
+      className="event-browser relative pb-10 scroll-mt-6"
     >
       <style>{`
         /* --- COLOURS: one set for light, one for dark (.dark is on <html>) --- */
@@ -310,8 +306,8 @@ export const EventBrowser = ({
         }
       `}</style>
 
-      {/* 1. DISCOVER HEADER - Fixed spacing: mt-[42px] */}
-      <div className="mt-[42px] px-1">
+      {/* 1. DISCOVER HEADER */}
+      <div className="pt-2 px-1">
         <motion.p 
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
