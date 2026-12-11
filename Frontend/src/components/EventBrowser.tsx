@@ -556,7 +556,7 @@ export const EventBrowser = ({
               const theme = getTheme(e.theme);
               const { topLabel: price } = getRegistrationPricing(e);
               const org = e.organizer;
-              const organizerName = org?.profile?.company || (org?.profile ? `${org.profile.firstName ?? ''} ${org.profile.lastName ?? ''}`.trim() : org?.username) || null;
+              const organizerName = e.organizerCompany || e.organizerName || org?.profile?.company || (org?.profile ? `${org.profile.firstName ?? ''} ${org.profile.lastName ?? ''}`.trim() : org?.username) || null;
               // The list sends my registration status when I'm signed in.
               const isRegistered = e.registrationStatus === 'REGISTERED' || e.registrationStatus === 'ATTENDED';
               const isWaitlisted = e.registrationStatus === 'WAITLISTED';

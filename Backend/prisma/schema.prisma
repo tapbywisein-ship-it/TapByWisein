@@ -360,6 +360,8 @@ model IntroRequest {
 model Event {
   id                    String          @id @default(uuid())
   organizerId           String
+  organizerName         String?
+  organizerCompany      String?
   title                 String
   description           String          @db.Text
   startDate             DateTime

@@ -49,10 +49,12 @@ const ImpactReportPage = () => {
   }
 
   const { event, metrics, generatedAt } = data.data;
-  const organizerName = [event.organizer.profile?.firstName, event.organizer.profile?.lastName]
-    .filter(Boolean)
-    .join(' ');
-  const company = event.organizer.profile?.company;
+  const organizerName =
+    event.organizerName ||
+    [event.organizer.profile?.firstName, event.organizer.profile?.lastName]
+      .filter(Boolean)
+      .join(' ');
+  const company = event.organizerCompany || event.organizer.profile?.company;
   const dateStr = new Date(event.startDate).toLocaleDateString('en-US', {
     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
   });

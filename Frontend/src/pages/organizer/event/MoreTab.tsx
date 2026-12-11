@@ -21,7 +21,7 @@ import { organizerService } from '@/services/organizer.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { EventQuestionsEditor } from '@/components/EventQuestionsEditor';
 import { EventSpeakersAgendaEditor } from '@/components/EventSpeakersAgendaEditor';
-import { CohostsEditor } from '@/components/CohostsEditor';
+// import { CohostsEditor } from '@/components/CohostsEditor';
 
 const MoreTab = () => {
   const { id } = useParams<{ id: string }>();
@@ -169,8 +169,8 @@ const MoreTab = () => {
       {/* Phase 5 — speakers + agenda */}
       {id && <EventSpeakersAgendaEditor eventId={id} />}
 
-      {/* Phase 5 — co-hosts */}
-      {id && <CohostsEditor eventId={id} />}
+      {/* Phase 5 — co-hosts (hidden for now) */}
+      {/* {id && <CohostsEditor eventId={id} />} */}
 
       {/* Danger zone */}
       <Surface className="border-red-500/20">

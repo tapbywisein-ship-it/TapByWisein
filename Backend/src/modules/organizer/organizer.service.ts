@@ -1489,6 +1489,8 @@ export class OrganizerService {
       const newEvent = await tx.event.create({
         data: {
           organizerId: source.organizerId,
+          organizerName: source.organizerName,
+          organizerCompany: source.organizerCompany,
           title: `${source.title} (Copy)`,
           description: source.description,
           startDate: newStart,

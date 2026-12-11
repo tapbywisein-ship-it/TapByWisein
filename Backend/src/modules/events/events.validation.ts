@@ -14,10 +14,20 @@ const locationSchema = z.object({
 });
 
 const eventQuestionInputSchema = z.object({
+  id: z.string().uuid().optional(),
   prompt: z.string().trim().min(1, 'Prompt is required').max(500),
   type: z.enum(['TEXT', 'TEXTAREA', 'SELECT', 'YES_NO', 'MULTIPLE_CHOICE']).default('TEXT'),
   options: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
   required: z.boolean().optional().default(false),
+  position: z.coerce.number().int().min(0).optional(),
+});
+
+const eventSpeakerInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1, 'Speaker name is required').max(200),
+  title: z.string().trim().max(200).optional().nullable(),
+  company: z.string().trim().max(200).optional().nullable(),
+  bio: z.string().trim().max(5000).optional().nullable(),
   position: z.coerce.number().int().min(0).optional(),
 });
 
@@ -47,7 +57,10 @@ export const createEventSchema = z
     visibility: z.enum(['PUBLIC', 'PRIVATE', 'UNLISTED']).optional().default('PUBLIC'),
     timezone: z.string().max(100).optional().default('UTC'),
     communityId: z.string().uuid().optional(),
+    organizerName: z.string().trim().max(200).optional().nullable(),
+    organizerCompany: z.string().trim().max(200).optional().nullable(),
     questions: z.array(eventQuestionInputSchema).max(30).optional(),
+    speakers: z.array(eventSpeakerInputSchema).max(30).optional(),
     ticketTypes: z
       .array(
         z.object({
@@ -78,7 +91,7 @@ export const updateEventSchema = z.object({
   // Restrict event updates to in-person only.
   type: z.enum(['IN_PERSON']).optional(),
   tags: z.array(z.string().max(50).trim()).max(10).optional(),
-  ticketPrice: z.coerce.number().min(0).optional(),
+  ticketPrice: z.coerce.number().min(0).nullable().optional(),
   coverImage: z.string().optional(),
   category: z.string().max(100).optional(),
   theme: z.string().max(50).optional(),
@@ -87,6 +100,10 @@ export const updateEventSchema = z.object({
   visibility: z.enum(['PUBLIC', 'PRIVATE', 'UNLISTED']).optional(),
   timezone: z.string().max(100).optional(),
   communityId: z.string().uuid().nullable().optional(),
+  organizerName: z.string().trim().max(200).optional().nullable(),
+  organizerCompany: z.string().trim().max(200).optional().nullable(),
+  questions: z.array(eventQuestionInputSchema).max(30).optional(),
+  speakers: z.array(eventSpeakerInputSchema).max(30).optional(),
   ticketTypes: z
     .array(
       z.object({
@@ -100,6 +117,7 @@ export const updateEventSchema = z.object({
       })
     )
     .max(10)
+    .nullable()
     .optional(),
 });
 
