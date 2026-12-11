@@ -27,7 +27,8 @@ export function PublicNav({ loginFrom }: { loginFrom?: string }) {
   const links = (
     <>
       <Link to="/discover" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Discover</Link>
-      <Link to="/communities" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Communities</Link>
+      {/* TEMP DISABLED: Communities page */}
+      {/* <Link to="/communities" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Communities</Link> */}
       <Link to="/ambassadors" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Ambassadors</Link>
       {/* TEMP DISABLED: Plans page, re-enable when paid plans launch */}
       {/* <Link to="/pricing" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Pricing</Link> */}

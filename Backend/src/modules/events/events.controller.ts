@@ -119,7 +119,7 @@ export class EventsController {
 
   async getImpactReport(req: Request, res: Response): Promise<void> {
     const { id } = req.params as Record<string, string>;
-    const data = await eventsService.getEventImpactReport(id);
+    const data = await eventsService.getEventImpactReport(id, req.user?.userId, req.user?.role);
     sendSuccess(res, data, 'Impact report retrieved');
   }
 

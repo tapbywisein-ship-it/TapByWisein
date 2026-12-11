@@ -43,3 +43,11 @@ export function getRegistrationPricing(event: Pick<Event, 'ticketPrice' | 'ticke
   return { topLabel: formatINR(priceNum), tiers: [] as TicketTierDisplay[], isMultiTier: false };
 }
 
+export function isPaidEvent(event: Pick<Event, 'ticketPrice' | 'ticketTypes'> | null | undefined): boolean {
+  if (!event) return false;
+  const { tiers } = getRegistrationPricing(event);
+  return tiers.length > 0
+    ? tiers.some((t) => t.price > 0)
+    : (Number(event.ticketPrice) || 0) > 0;
+}
+

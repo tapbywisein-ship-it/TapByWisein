@@ -169,18 +169,28 @@ const CreateEventPage = () => {
   const prefilledQuestionsRef = useRef(false);
   const prefilledSpeakersRef = useRef(false);
 
-  const { data: editQuestions } = useQuery({
+  const { data: editQuestions, isFetching: isFetchingQuestions } = useQuery({
     queryKey: ['events', 'questions', editEventId],
     queryFn: () => eventsService.listQuestions(editEventId!),
     select: (r) => r.data,
     enabled: isEdit && !!editEventId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
-  const { data: editSpeakers } = useQuery({
+  const { data: editSpeakers, isFetching: isFetchingSpeakers } = useQuery({
     queryKey: ['events', 'speakers', editEventId],
     queryFn: () => eventsService.listSpeakers(editEventId!),
     select: (r) => r.data,
     enabled: isEdit && !!editEventId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
+
+  useEffect(() => {
+    prefilledRef.current = false;
+    prefilledQuestionsRef.current = false;
+    prefilledSpeakersRef.current = false;
+  }, [editEventId]);
 
   // Luma pattern: render the form for signed-out visitors too. The modal
   // overlays the page, so they can see what they're signing in for. Form
@@ -472,7 +482,7 @@ const CreateEventPage = () => {
   }, [isEdit, editEvent]);
 
   useEffect(() => {
-    if (!isEdit || !editQuestions || prefilledQuestionsRef.current) return;
+    if (!isEdit || !editQuestions || isFetchingQuestions || prefilledQuestionsRef.current) return;
     prefilledQuestionsRef.current = true;
     setCustomQuestions(
       editQuestions.map((q) => ({
@@ -484,10 +494,10 @@ const CreateEventPage = () => {
         required: q.required,
       }))
     );
-  }, [isEdit, editQuestions]);
+  }, [isEdit, editQuestions, isFetchingQuestions]);
 
   useEffect(() => {
-    if (!isEdit || !editSpeakers || prefilledSpeakersRef.current) return;
+    if (!isEdit || !editSpeakers || isFetchingSpeakers || prefilledSpeakersRef.current) return;
     prefilledSpeakersRef.current = true;
     setSpeakers(
       editSpeakers.map((s) => ({
@@ -499,7 +509,7 @@ const CreateEventPage = () => {
         bio: s.bio ?? '',
       }))
     );
-  }, [isEdit, editSpeakers]);
+  }, [isEdit, editSpeakers, isFetchingSpeakers]);
 
   // Must run before the early returns below (Rules of Hooks): it used to be
   // called further down, after them, so some renders skipped it.

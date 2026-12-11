@@ -6,6 +6,7 @@ import { OrganizerLayout } from '@/components/OrganizerLayout';
 import { Button } from '@/components/ui/button';
 import { useEvent } from '@/hooks/useEvents';
 import { useAppStore } from '@/store/appStore';
+import { isPaidEvent } from '@/lib/ticketPricing';
 import type { Event } from '@/services/events.service';
 
 interface EventContextValue {
@@ -61,6 +62,8 @@ export const OrganizerEventLayout = () => {
   const { id } = useParams<{ id: string }>();
   const { data: event, isLoading } = useEvent(id || '');
   const user = useAppStore((s) => s.user);
+  const paid = isPaidEvent(event);
+  const visibleTabs = TABS.filter((tab) => tab.to !== 'coupons' || paid);
 
   const handleShare = () => {
     if (!id) return;
@@ -143,7 +146,7 @@ export const OrganizerEventLayout = () => {
             {/* 9 tabs can't fit on a phone, so they scroll. The fade at the right
                 edge shows there are more; from md up they fit and it's off. */}
             <div className="flex gap-1 -mb-px overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] md:[mask-image:none]">
-              {TABS.map((tab) => (
+              {visibleTabs.map((tab) => (
                 <NavLink
                   key={tab.to || 'index'}
                   to={tab.to}

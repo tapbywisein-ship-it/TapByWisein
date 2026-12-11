@@ -32,7 +32,7 @@ import { hasEventEnded } from '@/lib/eventCountdown';
 import { openInvoice } from '@/services/payments.service';
 import { toast } from 'sonner';
 
-type Tab = 'upcoming' | 'past' | 'attended' | 'cancelled';
+type Tab = 'all' | 'upcoming' | 'attended' | 'cancelled';
 
 const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   REGISTERED: { label: 'Registered', className: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
@@ -50,31 +50,29 @@ const fmtDate = (iso?: string) =>
 const MyTickets = () => {
   const { data, isLoading, isError, refetch } = useMyRegistrations(1, 100);
   const cancel = useCancelRegistration();
-  const [tab, setTab] = useState<Tab>('upcoming');
+  const [tab, setTab] = useState<Tab>('all');
   const [qrFor, setQrFor] = useState<EventRegistration | null>(null);
 
   const registrations = data?.registrations ?? [];
 
   const grouped = useMemo(() => {
     const upcoming: EventRegistration[] = [];
-    const past: EventRegistration[] = [];
     const attended: EventRegistration[] = [];
     const cancelled: EventRegistration[] = [];
     for (const r of registrations) {
       if (r.status === 'CANCELLED') cancelled.push(r);
       else if (r.status === 'ATTENDED' || r.checkedIn) attended.push(r);
-      // Event is over but you were never checked in: it is no longer upcoming.
-      else if (hasEventEnded(r.event)) past.push(r);
-      else upcoming.push(r);
+      // Event is over and wasn't checked in: keep under "All", not "Upcoming".
+      else if (!hasEventEnded(r.event)) upcoming.push(r);
     }
-    return { upcoming, past, attended, cancelled };
+    return { all: registrations, upcoming, attended, cancelled };
   }, [registrations]);
 
   const list = grouped[tab];
 
   const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: 'all', label: 'All', count: grouped.all.length },
     { key: 'upcoming', label: 'Upcoming', count: grouped.upcoming.length },
-    { key: 'past', label: 'Past', count: grouped.past.length },
     { key: 'attended', label: 'Attended', count: grouped.attended.length },
     { key: 'cancelled', label: 'Cancelled', count: grouped.cancelled.length },
   ];
@@ -128,7 +126,9 @@ const MyTickets = () => {
         ) : list.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             <TicketIcon className="w-10 h-10 text-muted-foreground/40 mx-auto" />
-            <p className="text-foreground font-medium">No {tab} tickets.</p>
+            <p className="text-foreground font-medium">
+              {tab === 'all' ? 'No tickets yet.' : `No ${tab} tickets.`}
+            </p>
             <Button asChild variant="outline">
               <Link to="/discover">Discover events</Link>
             </Button>
