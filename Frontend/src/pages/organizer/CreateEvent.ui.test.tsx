@@ -15,7 +15,8 @@ import {
   cleanup,
 } from '@testing-library/react';
 
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { eventsService } from '@/services/events.service';
 import {
   QueryClient,
   QueryClientProvider,
@@ -231,5 +232,120 @@ describe('CreateEvent - Event Type UI', () => {
     fireEvent.change(promptInput, { target: { value: 'Are you attending in person?' } });
     expect(promptInput.value).toBe('Are you attending in person?');
     expect(screen.getByText('Short answer text')).toBeInTheDocument();
+  });
+
+  it('renders optional Organizer and Speakers fields and lets the host add speakers', () => {
+    renderPage();
+
+    const orgNameInput = screen.getByLabelText(/Organizer Name/i) as HTMLInputElement;
+    const orgCompanyInput = screen.getByLabelText(/Organization \/ Company/i) as HTMLInputElement;
+    expect(orgNameInput).toBeInTheDocument();
+    expect(orgCompanyInput).toBeInTheDocument();
+
+    fireEvent.change(orgNameInput, { target: { value: 'Alex Rivera' } });
+    fireEvent.change(orgCompanyInput, { target: { value: 'WiseIn' } });
+    expect(orgNameInput.value).toBe('Alex Rivera');
+    expect(orgCompanyInput.value).toBe('WiseIn');
+
+    // Organizer and Speakers are optional — not listed in "Still needed" hints
+    expect(screen.queryByText(/Still needed:.*Organizer/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Still needed:.*Speaker/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Add speaker/i));
+    const speakerNameInput = screen.getByPlaceholderText('Speaker name') as HTMLInputElement;
+    const speakerTitleInput = screen.getByPlaceholderText(/Founder & CEO/i) as HTMLInputElement;
+    const speakerCompanyInput = screen.getByPlaceholderText('Company or organization') as HTMLInputElement;
+    const speakerBioInput = screen.getByPlaceholderText(/Short speaker bio/i) as HTMLTextAreaElement;
+
+    fireEvent.change(speakerNameInput, { target: { value: 'Priya Nair' } });
+    fireEvent.change(speakerTitleInput, { target: { value: 'CTO' } });
+    fireEvent.change(speakerCompanyInput, { target: { value: 'Acme Labs' } });
+    fireEvent.change(speakerBioInput, { target: { value: 'Builds developer tools.' } });
+
+    expect(speakerNameInput.value).toBe('Priya Nair');
+    expect(speakerTitleInput.value).toBe('CTO');
+    expect(speakerCompanyInput.value).toBe('Acme Labs');
+    expect(speakerBioInput.value).toBe('Builds developer tools.');
+
+    fireEvent.click(screen.getByLabelText('Remove speaker'));
+    expect(screen.queryByPlaceholderText('Speaker name')).not.toBeInTheDocument();
+  });
+
+  it('shows and pre-fills Questions, Speakers, and Organizer fields in edit mode', async () => {
+    vi.spyOn(eventsService, 'getEvent').mockResolvedValue({
+      data: {
+        id: 'evt-1',
+        title: 'Draft Event',
+        description: 'A draft event description long enough.',
+        startDate: '2027-01-10T10:00:00.000Z',
+        endDate: '2027-01-10T12:00:00.000Z',
+        timezone: 'UTC',
+        locationType: 'IN_PERSON',
+        address: '123 Main St',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        country: 'India',
+        pincode: '500001',
+        capacity: 100,
+        ticketPrice: null,
+        tags: [],
+        status: 'DRAFT',
+        category: 'Startup',
+        requiresApproval: false,
+        waitlistEnabled: true,
+        visibility: 'PUBLIC',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        organizerId: 'org-1',
+        organizerName: 'Alex Rivera',
+        organizerCompany: 'WiseIn',
+      },
+    });
+    vi.spyOn(eventsService, 'listQuestions').mockResolvedValue({
+      data: [
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          eventId: 'evt-1',
+          prompt: 'Dietary preference?',
+          type: 'TEXT',
+          options: null,
+          required: true,
+          position: 0,
+        },
+      ],
+    });
+    vi.spyOn(eventsService, 'listSpeakers').mockResolvedValue({
+      data: [
+        {
+          id: '22222222-2222-2222-2222-222222222222',
+          eventId: 'evt-1',
+          name: 'Priya Nair',
+          title: 'CTO',
+          company: 'Acme Labs',
+          bio: 'Builds tools.',
+          avatar: null,
+          position: 0,
+        },
+      ],
+    });
+
+    queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/organizer/events/evt-1/edit']}>
+          <Routes>
+            <Route path="/organizer/events/:id/edit" element={<CreateEventPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByDisplayValue('Dietary preference?')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Priya Nair')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Alex Rivera')).toBeInTheDocument();
+    expect(screen.getByText('Save Changes')).toBeInTheDocument();
   });
 });

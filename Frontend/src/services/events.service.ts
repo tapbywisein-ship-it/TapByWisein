@@ -25,6 +25,8 @@ export interface EventImpactReport {
     locationType: string;
     coverImage: string | null;
     theme: string | null;
+    organizerName?: string | null;
+    organizerCompany?: string | null;
     organizer: {
       id: string;
       username: string | null;
@@ -105,6 +107,8 @@ export interface Event {
   createdAt: string;
   updatedAt: string;
   organizerId: string;
+  organizerName?: string | null;
+  organizerCompany?: string | null;
   organizer?: EventOrganizer;
   communityId?: string | null;
   community?: {

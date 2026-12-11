@@ -15,10 +15,20 @@ export interface TicketTypePayload {
 }
 
 export interface EventQuestionInput {
+  id?: string;
   prompt: string;
   type: EventQuestionType;
   options?: string[];
   required?: boolean;
+  position?: number;
+}
+
+export interface EventSpeakerInput {
+  id?: string;
+  name: string;
+  title?: string;
+  company?: string;
+  bio?: string;
   position?: number;
 }
 
@@ -40,7 +50,7 @@ export interface CreateEventPayload {
     placeId?: string;
   };
   capacity?: number;
-  ticketPrice?: number;
+  ticketPrice?: number | null;
   coverImage?: string;
   tags?: string[];
   category?: string;
@@ -50,9 +60,12 @@ export interface CreateEventPayload {
   waitlistEnabled?: boolean;
   visibility?: 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
   timezone?: string;
-  ticketTypes?: TicketTypePayload[];
-  communityId?: string;
+  ticketTypes?: TicketTypePayload[] | null;
+  communityId?: string | null;
+  organizerName?: string | null;
+  organizerCompany?: string | null;
   questions?: EventQuestionInput[];
+  speakers?: EventSpeakerInput[];
 }
 
 export interface AttendeeItem {

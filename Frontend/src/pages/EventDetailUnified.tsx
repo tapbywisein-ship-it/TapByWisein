@@ -142,9 +142,11 @@ const EventDetailUnified = () => {
                 },
           organizer: {
             '@type': 'Organization',
-            name: event.organizer?.profile
-              ? `${event.organizer.profile.firstName} ${event.organizer.profile.lastName}`.trim()
-              : 'TapByWisein',
+            name:
+              event.organizerName ||
+              (event.organizer?.profile
+                ? `${event.organizer.profile.firstName} ${event.organizer.profile.lastName}`.trim()
+                : 'TapByWisein'),
           },
         }
       : null
@@ -256,10 +258,12 @@ const EventDetailUnified = () => {
     .toUpperCase();
   const dayLabel = startDate.getDate();
 
-  const organizerName = event.organizer?.profile
-    ? `${event.organizer.profile.firstName} ${event.organizer.profile.lastName}`.trim()
-    : event.organizer?.username ?? 'Organizer';
-  const organizerCompany = event.organizer?.profile?.company;
+  const organizerName =
+    event.organizerName ||
+    (event.organizer?.profile
+      ? `${event.organizer.profile.firstName} ${event.organizer.profile.lastName}`.trim()
+      : event.organizer?.username ?? 'Organizer');
+  const organizerCompany = event.organizerCompany || event.organizer?.profile?.company;
   const organizerAvatar = event.organizer?.profile?.avatar;
 
   const qrValue = myRegistration?.id

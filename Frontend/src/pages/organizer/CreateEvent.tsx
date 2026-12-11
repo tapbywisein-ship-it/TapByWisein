@@ -19,7 +19,7 @@ import { EVENT_THEMES, THEME_IDS } from '@/lib/eventThemes';
 import { EVENT_CATEGORIES } from '@/constants/categories';
 import { getCountryOptions, getStateOptions, getCityOptions, type GeoOption } from '@/lib/geo';
 import { apiUpload } from '@/services/api';
-import type { EventQuestionType } from '@/services/events.service';
+import { eventsService, type EventQuestionType } from '@/services/events.service';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -140,6 +140,8 @@ interface FormState {
   tags: string;
   slug: string;
   communityId: string;
+  organizerName: string;
+  organizerCompany: string;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -164,6 +166,21 @@ const CreateEventPage = () => {
   const { data: myCommunities } = useMyCommunities();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const prefilledRef = useRef(false);
+  const prefilledQuestionsRef = useRef(false);
+  const prefilledSpeakersRef = useRef(false);
+
+  const { data: editQuestions } = useQuery({
+    queryKey: ['events', 'questions', editEventId],
+    queryFn: () => eventsService.listQuestions(editEventId!),
+    select: (r) => r.data,
+    enabled: isEdit && !!editEventId,
+  });
+  const { data: editSpeakers } = useQuery({
+    queryKey: ['events', 'speakers', editEventId],
+    queryFn: () => eventsService.listSpeakers(editEventId!),
+    select: (r) => r.data,
+    enabled: isEdit && !!editEventId,
+  });
 
   // Luma pattern: render the form for signed-out visitors too. The modal
   // overlays the page, so they can see what they're signing in for. Form
@@ -246,6 +263,8 @@ const CreateEventPage = () => {
     tags: '',
     slug: '',
     communityId: '',
+    organizerName: '',
+    organizerCompany: '',
   });
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) =>
@@ -254,6 +273,7 @@ const CreateEventPage = () => {
   // ── Custom Registration Questions (Google-Forms-style) ─────────────────────
   interface DraftQuestion {
     id: string;
+    persistedId?: string;
     prompt: string;
     type: EventQuestionType;
     options: string[];
@@ -303,6 +323,35 @@ const CreateEventPage = () => {
           : q
       )
     );
+
+  // ── Event Speakers (optional) ──────────────────────────────────────────────
+  interface DraftSpeaker {
+    id: string;
+    persistedId?: string;
+    name: string;
+    title: string;
+    company: string;
+    bio: string;
+  }
+  const [speakers, setSpeakers] = useState<DraftSpeaker[]>([]);
+
+  const addSpeaker = () =>
+    setSpeakers((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: '',
+        title: '',
+        company: '',
+        bio: '',
+      },
+    ]);
+
+  const updateSpeaker = (sId: string, patch: Partial<DraftSpeaker>) =>
+    setSpeakers((prev) => prev.map((s) => (s.id === sId ? { ...s, ...patch } : s)));
+
+  const removeSpeaker = (sId: string) =>
+    setSpeakers((prev) => prev.filter((s) => s.id !== sId));
 
   // ── Payout gate ─────────────────────────────────────────────────────────────
   // Warn organizers who are selling paid tickets but have no verified payout
@@ -396,7 +445,7 @@ const CreateEventPage = () => {
         theme: ev.theme ?? f.theme,
         useTicketTypes: tiers.length > 0,
         capacity: ev.capacity ?? f.capacity,
-        isPaid: !!ev.ticketPrice && Number(ev.ticketPrice) > 0,
+        isPaid: (!!ev.ticketPrice && Number(ev.ticketPrice) > 0) || tiers.some((t) => (t.isEnabled ?? true) && Number(t.price) > 0),
         ticketPrice: ev.ticketPrice ? String(ev.ticketPrice) : '',
         ticketTypes: tiers.length > 0
           ? tiers.map((t) => ({
@@ -415,10 +464,42 @@ const CreateEventPage = () => {
         tags: (ev.tags ?? []).join(', '),
         slug: ev.slug ?? '',
         communityId: ev.communityId ?? '',
+        organizerName: ev.organizerName ?? '',
+        organizerCompany: ev.organizerCompany ?? '',
       }));
       if (ev.coverImage) setImagePreview(ev.coverImage);
     })();
   }, [isEdit, editEvent]);
+
+  useEffect(() => {
+    if (!isEdit || !editQuestions || prefilledQuestionsRef.current) return;
+    prefilledQuestionsRef.current = true;
+    setCustomQuestions(
+      editQuestions.map((q) => ({
+        id: q.id,
+        persistedId: q.id,
+        prompt: q.prompt,
+        type: q.type,
+        options: Array.isArray(q.options) && q.options.length > 0 ? q.options : ['Option 1', 'Option 2'],
+        required: q.required,
+      }))
+    );
+  }, [isEdit, editQuestions]);
+
+  useEffect(() => {
+    if (!isEdit || !editSpeakers || prefilledSpeakersRef.current) return;
+    prefilledSpeakersRef.current = true;
+    setSpeakers(
+      editSpeakers.map((s) => ({
+        id: s.id,
+        persistedId: s.id,
+        name: s.name,
+        title: s.title ?? '',
+        company: s.company ?? '',
+        bio: s.bio ?? '',
+      }))
+    );
+  }, [isEdit, editSpeakers]);
 
   // Must run before the early returns below (Rules of Hooks): it used to be
   // called further down, after them, so some renders skipped it.
@@ -679,6 +760,7 @@ const CreateEventPage = () => {
       }
     }
     const questionsPayload = filledQuestions.map((q, idx) => ({
+      ...(q.persistedId ? { id: q.persistedId } : {}),
       prompt: q.prompt.trim(),
       type: q.type,
       options:
@@ -690,6 +772,24 @@ const CreateEventPage = () => {
       required: q.required,
       position: idx,
     }));
+
+    const incompleteSpeaker = speakers.find(
+      (s) => !s.name.trim() && (s.title.trim() || s.company.trim() || s.bio.trim())
+    );
+    if (incompleteSpeaker) {
+      toast.error('Please enter a name for each speaker or remove the empty entry.');
+      return;
+    }
+    const speakersPayload = speakers
+      .filter((s) => s.name.trim().length > 0)
+      .map((s, idx) => ({
+        ...(s.persistedId ? { id: s.persistedId } : {}),
+        name: s.name.trim(),
+        title: s.title.trim() || undefined,
+        company: s.company.trim() || undefined,
+        bio: s.bio.trim() || undefined,
+        position: idx,
+      }));
 
     const payload = {
       title: form.title,
@@ -713,15 +813,24 @@ const CreateEventPage = () => {
       theme: form.theme,
       timezone: form.timezone,
       capacity: form.capacity,
-      ticketPrice: (!form.useTicketTypes && form.isPaid && form.ticketPrice) ? Number(form.ticketPrice) : undefined,
-      ticketTypes: activeTickets,
+      ticketPrice: (!form.useTicketTypes && form.isPaid && form.ticketPrice)
+        ? Number(form.ticketPrice)
+        : (isEdit ? null : undefined),
+      ticketTypes: activeTickets ?? (isEdit ? null : undefined),
       requiresApproval: form.requiresApproval,
       waitlistEnabled: form.waitlistEnabled,
       visibility: form.visibility,
       tags: form.tags ? form.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
       slug: form.slug || undefined,
-      communityId: form.communityId || undefined,
-      questions: !isEdit && questionsPayload.length > 0 ? questionsPayload : undefined,
+      communityId: form.communityId || (isEdit ? null : undefined),
+      organizerName: form.organizerName.trim() || (isEdit ? null : undefined),
+      organizerCompany: form.organizerCompany.trim() || (isEdit ? null : undefined),
+      questions: isEdit
+        ? (prefilledQuestionsRef.current ? questionsPayload : undefined)
+        : (questionsPayload.length > 0 ? questionsPayload : undefined),
+      speakers: isEdit
+        ? (prefilledSpeakersRef.current ? speakersPayload : undefined)
+        : (speakersPayload.length > 0 ? speakersPayload : undefined),
     };
 
     try {
@@ -1841,9 +1950,173 @@ const CreateEventPage = () => {
                 </div>
               )}
 
+              {/* ── Organizer Details (Optional) ── */}
+              <div className="space-y-2.5 pt-2">
+                <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                  Organizer (Optional)
+                </p>
+                <div className="p-4 rounded-[14px] premium-glass-card space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="organizer-name"
+                        className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}
+                      >
+                        Organizer Name
+                      </label>
+                      <input
+                        id="organizer-name"
+                        value={form.organizerName}
+                        onChange={(e) => set('organizerName', e.target.value)}
+                        placeholder="e.g. Alex Rivera"
+                        className={`w-full h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                          isDark
+                            ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                            : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="organizer-company"
+                        className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}
+                      >
+                        Organization / Company
+                      </label>
+                      <input
+                        id="organizer-company"
+                        value={form.organizerCompany}
+                        onChange={(e) => set('organizerCompany', e.target.value)}
+                        placeholder="e.g. WiseIn Community"
+                        className={`w-full h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                          isDark
+                            ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                            : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                  <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                    Shown under Hosted by on the event page. Leave blank to use your profile details.
+                  </p>
+                </div>
+              </div>
+
+              {/* ── Speakers (Optional) ── */}
+              <div className="space-y-2.5 pt-2">
+                  <div className="flex items-center justify-between">
+                    <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                      Speakers (Optional)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addSpeaker}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add speaker
+                    </button>
+                  </div>
+
+                  {speakers.length === 0 ? (
+                    <div className="p-4 rounded-[14px] premium-glass-card flex items-center justify-between gap-3">
+                      <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                        Highlight guest speakers or panelists (name, title, company, bio).
+                      </p>
+                      <Button type="button" size="sm" variant="outline" onClick={addSpeaker} className="h-8 px-3 text-xs shrink-0">
+                        <Plus className="w-3.5 h-3.5 mr-1" /> Add
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {speakers.map((s, sIdx) => (
+                        <div key={s.id} className="p-4 rounded-[14px] premium-glass-card space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-semibold ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                              Speaker {sIdx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeSpeaker(s.id)}
+                              className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-red-500"
+                              aria-label="Remove speaker"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" /> Remove
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                              <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                                Name
+                              </label>
+                              <input
+                                value={s.name}
+                                onChange={(e) => updateSpeaker(s.id, { name: e.target.value })}
+                                placeholder="Speaker name"
+                                className={`w-full h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                                  isDark
+                                    ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                                    : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                                }`}
+                              />
+                            </div>
+                            <div>
+                              <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                                Title
+                              </label>
+                              <input
+                                value={s.title}
+                                onChange={(e) => updateSpeaker(s.id, { title: e.target.value })}
+                                placeholder="e.g. Founder & CEO"
+                                className={`w-full h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                                  isDark
+                                    ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                                    : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                                }`}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                              Company
+                            </label>
+                            <input
+                              value={s.company}
+                              onChange={(e) => updateSpeaker(s.id, { company: e.target.value })}
+                              placeholder="Company or organization"
+                              className={`w-full h-9 px-3 rounded-lg text-base sm:text-xs font-medium focus:outline-none focus:ring-1 focus:ring-primary ${
+                                isDark
+                                  ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                                  : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                              }`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className={`block text-[11px] font-medium mb-1 ${isDark ? 'text-neutral-300' : 'text-neutral-700'}`}>
+                              Bio
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={s.bio}
+                              onChange={(e) => updateSpeaker(s.id, { bio: e.target.value })}
+                              placeholder="Short speaker bio..."
+                              className={`w-full px-3 py-2 rounded-lg text-base sm:text-xs font-normal focus:outline-none focus:ring-1 focus:ring-primary resize-none ${
+                                isDark
+                                  ? 'bg-black/20 border border-white/10 text-white placeholder:text-neutral-500'
+                                  : 'bg-neutral-50 border border-neutral-200 text-neutral-900 placeholder:text-neutral-400'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </div>
+
               {/* ── Registration Questions (Custom Form) ── */}
-              {!isEdit && (
-                <div className="space-y-2.5 pt-2">
+              <div className="space-y-2.5 pt-2">
                   <div className="flex items-center justify-between">
                     <p className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
                       Registration Form
@@ -1901,6 +2174,7 @@ const CreateEventPage = () => {
                                 <SelectItem value="TEXTAREA" className="text-xs">Long answer</SelectItem>
                                 <SelectItem value="MULTIPLE_CHOICE" className="text-xs">Multiple choice</SelectItem>
                                 <SelectItem value="YES_NO" className="text-xs">Yes / No</SelectItem>
+                                <SelectItem value="SELECT" className="text-xs">Dropdown</SelectItem>
                               </SelectContent>
                             </Select>
                           </div>
@@ -1989,25 +2263,19 @@ const CreateEventPage = () => {
                       ))}
                     </div>
                   )}
-                </div>
-              )}
+              </div>
 
-              {/* Submit button dynamically themed to selected event theme */}
-              <button
+              {/* Submit button — matches primary CTA across the app */}
+              <Button
                 type="button"
-                style={{
-                  background: activeTheme.gradient,
-                  boxShadow: `0 4px 14px -2px ${activeTheme.accent}55, inset 0 1px 1px rgba(255, 255, 255, 0.4)`,
-                  borderColor: activeTheme.accentHover,
-                }}
-                className="w-full h-11 rounded-xl font-semibold text-sm active:scale-[0.99] transition-all border disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center text-white hover:brightness-105"
+                className="w-full h-11"
                 onClick={handleSubmit}
                 disabled={createMutation.isPending || updateMutation.isPending}
               >
                 {isEdit
                   ? (updateMutation.isPending ? 'Saving…' : 'Save Changes')
                   : (createMutation.isPending ? 'Creating…' : 'Create Event')}
-              </button>
+              </Button>
 
               {missingHints.length > 0 && (
                 <p className={`text-center text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>

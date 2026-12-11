@@ -179,10 +179,21 @@ export class EventsService {
     return event;
   }
 
+  private normalizeQuestionOptions(
+    type: 'TEXT' | 'TEXTAREA' | 'SELECT' | 'YES_NO' | 'MULTIPLE_CHOICE',
+    options?: string[]
+  ): string[] | undefined {
+    if (type === 'MULTIPLE_CHOICE' || type === 'SELECT') return options ?? [];
+    if (type === 'YES_NO') return ['Yes', 'No'];
+    return undefined;
+  }
+
   private async tryCreateEvent(organizerId: string, dto: CreateEventDto, slug: string) {
     const event = await prisma.event.create({
       data: {
         organizerId,
+        organizerName: dto.organizerName?.trim() || null,
+        organizerCompany: dto.organizerCompany?.trim() || null,
         title: dto.title,
         description: dto.description,
         startDate: dto.startDate,
@@ -216,14 +227,20 @@ export class EventsService {
             create: dto.questions.map((q, idx) => ({
               prompt: q.prompt,
               type: q.type,
-              options:
-                q.type === 'MULTIPLE_CHOICE' || q.type === 'SELECT'
-                  ? (q.options ?? [])
-                  : q.type === 'YES_NO'
-                    ? ['Yes', 'No']
-                    : undefined,
+              options: this.normalizeQuestionOptions(q.type, q.options),
               required: q.required ?? false,
               position: q.position ?? idx,
+            })),
+          },
+        }),
+        ...(dto.speakers && dto.speakers.length > 0 && {
+          speakers: {
+            create: dto.speakers.map((s, idx) => ({
+              name: s.name,
+              title: s.title?.trim() || null,
+              company: s.company?.trim() || null,
+              bio: s.bio?.trim() || null,
+              position: s.position ?? idx,
             })),
           },
         }),
@@ -250,40 +267,134 @@ export class EventsService {
     // Don't let an edit raise capacity beyond the organizer's plan cap.
     await this.assertEventTierLimits(organizerId, { capacity: dto.capacity });
 
-    const updated = await prisma.event.update({
-      where: { id: eventId },
-      data: {
-        ...(dto.title !== undefined && { title: dto.title }),
-        ...(dto.description !== undefined && { description: dto.description }),
-        ...(dto.startDate !== undefined && { startDate: dto.startDate }),
-        ...(dto.endDate !== undefined && { endDate: dto.endDate }),
-        ...(dto.type !== undefined && { locationType: dto.type }),
-        ...(dto.location?.address !== undefined && { address: dto.location.address }),
-        ...(dto.location?.city !== undefined && { city: dto.location.city }),
-        ...(dto.location?.state !== undefined && { state: dto.location.state }),
-        ...(dto.location?.country !== undefined && { country: dto.location.country }),
-        ...(dto.location?.pincode !== undefined && { pincode: dto.location.pincode }),
-        ...(dto.location?.meetingUrl !== undefined && { meetingUrl: dto.location.meetingUrl }),
-        ...(dto.location?.latitude !== undefined && { latitude: dto.location.latitude }),
-        ...(dto.location?.longitude !== undefined && { longitude: dto.location.longitude }),
-        ...(dto.location?.placeId !== undefined && { placeId: dto.location.placeId }),
-        ...(dto.capacity !== undefined && { capacity: dto.capacity }),
-        ...(dto.ticketPrice !== undefined && {
-          ticketPrice: new Prisma.Decimal(dto.ticketPrice),
-        }),
-        ...(dto.coverImage !== undefined && { coverImage: dto.coverImage || null }),
-        ...(dto.tags !== undefined && { tags: dto.tags }),
-        ...(dto.category !== undefined && { category: dto.category }),
-        ...(dto.theme !== undefined && { theme: dto.theme }),
-        ...(dto.requiresApproval !== undefined && { requiresApproval: dto.requiresApproval }),
-        ...(dto.waitlistEnabled !== undefined && { waitlistEnabled: dto.waitlistEnabled }),
-        ...(dto.visibility !== undefined && { visibility: dto.visibility }),
-        ...(dto.timezone !== undefined && { timezone: dto.timezone }),
-        ...(dto.ticketTypes !== undefined && {
-          ticketTypes: JSON.parse(JSON.stringify(dto.ticketTypes)),
-        }),
-      },
-      include: { organizer: { select: PUBLIC_ORGANIZER_SELECT } },
+    if (dto.communityId) {
+      const owned = await prisma.community.findFirst({
+        where: { id: dto.communityId, organizerId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!owned) throw new BadRequestError('Community not found or not owned by you');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.event.update({
+        where: { id: eventId },
+        data: {
+          ...(dto.title !== undefined && { title: dto.title }),
+          ...(dto.description !== undefined && { description: dto.description }),
+          ...(dto.organizerName !== undefined && { organizerName: dto.organizerName?.trim() || null }),
+          ...(dto.organizerCompany !== undefined && { organizerCompany: dto.organizerCompany?.trim() || null }),
+          ...(dto.startDate !== undefined && { startDate: dto.startDate }),
+          ...(dto.endDate !== undefined && { endDate: dto.endDate }),
+          ...(dto.type !== undefined && { locationType: dto.type }),
+          ...(dto.location?.address !== undefined && { address: dto.location.address }),
+          ...(dto.location?.city !== undefined && { city: dto.location.city }),
+          ...(dto.location?.state !== undefined && { state: dto.location.state }),
+          ...(dto.location?.country !== undefined && { country: dto.location.country }),
+          ...(dto.location?.pincode !== undefined && { pincode: dto.location.pincode }),
+          ...(dto.location?.meetingUrl !== undefined && { meetingUrl: dto.location.meetingUrl }),
+          ...(dto.location?.latitude !== undefined && { latitude: dto.location.latitude }),
+          ...(dto.location?.longitude !== undefined && { longitude: dto.location.longitude }),
+          ...(dto.location?.placeId !== undefined && { placeId: dto.location.placeId }),
+          ...(dto.capacity !== undefined && { capacity: dto.capacity }),
+          ...(dto.ticketPrice !== undefined && {
+            ticketPrice: dto.ticketPrice === null ? null : new Prisma.Decimal(dto.ticketPrice),
+          }),
+          ...(dto.coverImage !== undefined && { coverImage: dto.coverImage || null }),
+          ...(dto.tags !== undefined && { tags: dto.tags }),
+          ...(dto.category !== undefined && { category: dto.category }),
+          ...(dto.theme !== undefined && { theme: dto.theme }),
+          ...(dto.requiresApproval !== undefined && { requiresApproval: dto.requiresApproval }),
+          ...(dto.waitlistEnabled !== undefined && { waitlistEnabled: dto.waitlistEnabled }),
+          ...(dto.visibility !== undefined && { visibility: dto.visibility }),
+          ...(dto.timezone !== undefined && { timezone: dto.timezone }),
+          ...(dto.communityId !== undefined && { communityId: dto.communityId || null }),
+          ...(dto.ticketTypes !== undefined && {
+            ticketTypes: dto.ticketTypes === null ? Prisma.JsonNull : JSON.parse(JSON.stringify(dto.ticketTypes)),
+          }),
+        },
+        include: { organizer: { select: PUBLIC_ORGANIZER_SELECT } },
+      });
+
+      if (dto.questions !== undefined) {
+        const existing = await tx.eventQuestion.findMany({
+          where: { eventId },
+          select: { id: true },
+        });
+        const existingIds = new Set(existing.map((q) => q.id));
+        const keepIds = dto.questions
+          .map((q) => q.id)
+          .filter((qid): qid is string => !!qid && existingIds.has(qid));
+
+        await tx.eventQuestion.deleteMany({
+          where: { eventId, ...(keepIds.length > 0 ? { id: { notIn: keepIds } } : {}) },
+        });
+
+        for (let idx = 0; idx < dto.questions.length; idx++) {
+          const q = dto.questions[idx];
+          const opts = this.normalizeQuestionOptions(q.type, q.options);
+          if (q.id && existingIds.has(q.id)) {
+            await tx.eventQuestion.update({
+              where: { id: q.id },
+              data: {
+                prompt: q.prompt,
+                type: q.type,
+                options: opts ?? Prisma.JsonNull,
+                required: q.required ?? false,
+                position: q.position ?? idx,
+              },
+            });
+          } else {
+            await tx.eventQuestion.create({
+              data: {
+                eventId,
+                prompt: q.prompt,
+                type: q.type,
+                options: opts,
+                required: q.required ?? false,
+                position: q.position ?? idx,
+              },
+            });
+          }
+        }
+      }
+
+      if (dto.speakers !== undefined) {
+        const existing = await tx.eventSpeaker.findMany({
+          where: { eventId },
+          select: { id: true },
+        });
+        const existingIds = new Set(existing.map((s) => s.id));
+        const keepIds = dto.speakers
+          .map((s) => s.id)
+          .filter((sid): sid is string => !!sid && existingIds.has(sid));
+
+        await tx.eventSpeaker.deleteMany({
+          where: { eventId, ...(keepIds.length > 0 ? { id: { notIn: keepIds } } : {}) },
+        });
+
+        for (let idx = 0; idx < dto.speakers.length; idx++) {
+          const s = dto.speakers[idx];
+          const speakerData = {
+            name: s.name,
+            title: s.title?.trim() || null,
+            company: s.company?.trim() || null,
+            bio: s.bio?.trim() || null,
+            position: s.position ?? idx,
+          };
+          if (s.id && existingIds.has(s.id)) {
+            await tx.eventSpeaker.update({
+              where: { id: s.id },
+              data: speakerData,
+            });
+          } else {
+            await tx.eventSpeaker.create({
+              data: { eventId, ...speakerData },
+            });
+          }
+        }
+      }
+
+      return saved;
     });
 
     return updated;
@@ -1283,6 +1394,8 @@ export class EventsService {
         coverImage: true,
         theme: true,
         organizerId: true,
+        organizerName: true,
+        organizerCompany: true,
         organizer: { select: PUBLIC_ORGANIZER_SELECT },
       },
     });
@@ -2035,6 +2148,8 @@ export class EventsService {
         return await prisma.event.create({
           data: {
             organizerId,
+            organizerName: src.organizerName,
+            organizerCompany: src.organizerCompany,
             title,
             slug,
             description: src.description,

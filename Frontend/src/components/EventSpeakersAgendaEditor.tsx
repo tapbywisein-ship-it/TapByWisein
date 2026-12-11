@@ -182,6 +182,7 @@ export const EventSpeakersAgendaEditor = ({ eventId }: Props) => {
         </div>
       </Surface>
 
+      {/* Agenda hidden for now
       <Surface>
         <h3 className="mb-3 inline-flex items-center gap-1.5 text-base font-semibold text-foreground">
           <Calendar className="h-4 w-4" /> Agenda
@@ -258,6 +259,7 @@ export const EventSpeakersAgendaEditor = ({ eventId }: Props) => {
           </Button>
         </div>
       </Surface>
+      */}
     </div>
   );
 };
