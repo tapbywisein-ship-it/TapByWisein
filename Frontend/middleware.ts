@@ -11,7 +11,7 @@ export const config = {
   matcher: ['/e/:path*', '/c/:path*'],
 };
 
-const BACKEND = 'https://founder-card.onrender.com';
+const BACKEND = 'https://tapbywisein.onrender.com';
 
 // Search engines + social unfurlers. Kept broad; humans never match.
 const BOT_UA =
