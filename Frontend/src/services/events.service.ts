@@ -1,6 +1,7 @@
 import { apiFetch } from './api';
 import { mapBackendUser, type BackendUser } from './auth.service';
 import type { User } from '@/store/appStore';
+import type { EventEmailTemplatesMap } from './organizer.service';
 
 export interface EventLocation {
   address?: string;
@@ -109,6 +110,7 @@ export interface Event {
   organizerId: string;
   organizerName?: string | null;
   organizerCompany?: string | null;
+  emailTemplates?: EventEmailTemplatesMap | null;
   organizer?: EventOrganizer;
   communityId?: string | null;
   community?: {
@@ -453,5 +455,44 @@ export const eventsService = {
 
   async getMyRegistrations(page = 1, limit = 20) {
     return apiFetch<RegistrationsResponse>(`/events/my?page=${page}&limit=${limit}`);
+  },
+
+  async getAttendanceCheck(token: string) {
+    return apiFetch<{
+      data: {
+        registrationId: string;
+        status: RegistrationStatus;
+        attendanceConfirmed: boolean | null;
+        attendanceRespondedAt: string | null;
+        attendeeName: string;
+        event: {
+          id: string;
+          title: string;
+          startDate: string;
+          endDate: string;
+          timezone?: string | null;
+          locationType: string;
+          address?: string | null;
+          city?: string | null;
+          country?: string | null;
+          coverImage?: string | null;
+          status: string;
+        };
+      };
+    }>(`/events/attendance-check/${encodeURIComponent(token)}`);
+  },
+
+  async respondAttendanceCheck(token: string, response: 'attending' | 'not_attending') {
+    return apiFetch<{
+      data: {
+        status: string;
+        attendanceConfirmed: boolean;
+        waitlistPromoted: boolean;
+        message: string;
+      };
+    }>(`/events/attendance-check/${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify({ response }),
+    });
   },
 };

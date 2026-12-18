@@ -17,6 +17,7 @@ import {
 
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { eventsService } from '@/services/events.service';
+import { organizerService } from '@/services/organizer.service';
 import {
   QueryClient,
   QueryClientProvider,
@@ -347,5 +348,49 @@ describe('CreateEvent - Event Type UI', () => {
     expect(await screen.findByDisplayValue('Priya Nair')).toBeInTheDocument();
     expect(await screen.findByDisplayValue('Alex Rivera')).toBeInTheDocument();
     expect(screen.getByText('Save Changes')).toBeInTheDocument();
+  });
+
+  it('generates all 7 automated email templates with AI and displays them for editing', async () => {
+    const genSpy = vi.spyOn(organizerService, 'generateEmailTemplates').mockResolvedValue({
+      data: {
+        source: 'template',
+        templates: {
+          registrationSuccessful: { subject: 'Reg OK {{eventTitle}}', body: 'Hi {{attendeeName}}, received.', enabled: true },
+          registrationApproved: { subject: 'Approved {{eventTitle}}', body: 'You are approved!', enabled: true },
+          registrationRejected: { subject: 'Update {{eventTitle}}', body: 'Declined.', enabled: true },
+          reminder3Days: { subject: '3 days left', body: '3 days body', enabled: true },
+          reminder1Day: { subject: '1 day left', body: '1 day body', enabled: true },
+          reminder12Hours: { subject: '12h left', body: '12h body', enabled: true },
+          eventDayCheck: { subject: 'Today?', body: 'Confirm today.', enabled: true },
+        },
+      },
+    });
+
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText('Enter event name...'), {
+      target: { value: 'Founder Summit' },
+    });
+
+    const generateButtons = screen.getAllByText(/Generate with AI/i);
+    fireEvent.click(generateButtons[0]);
+
+    expect(genSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Founder Summit',
+      })
+    );
+
+    expect(await screen.findByDisplayValue('Reg OK {{eventTitle}}')).toBeInTheDocument();
+    expect(screen.getByText('Registered')).toBeInTheDocument();
+    expect(screen.getByText('Approved')).toBeInTheDocument();
+    expect(screen.getByText('Rejected')).toBeInTheDocument();
+    expect(screen.getByText('3 Days Before')).toBeInTheDocument();
+    expect(screen.getByText('1 Day Before')).toBeInTheDocument();
+    expect(screen.getByText('12 Hours Before')).toBeInTheDocument();
+    expect(screen.getByText('Day-of Check')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Day-of Check'));
+    expect(await screen.findByDisplayValue('Today?')).toBeInTheDocument();
   });
 });

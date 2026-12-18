@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -18,7 +18,9 @@ import { organizerService } from '@/services/organizer.service';
 import { RoleBadge } from '@/components/RoleBadge';
 import { CsvImportDialog } from '@/components/CsvImportDialog';
 import { useQuery } from '@tanstack/react-query';
-import { Search, CheckCircle2, Clock, Users, Mail, Upload, UserCheck, UserX } from 'lucide-react';
+import { Search, CheckCircle2, Clock, Users, Mail, Upload, UserCheck, UserX, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const GUESTS_PAGE_SIZE = 50;
 
 type EventRole = 'ATTENDEE' | 'VIP' | 'SPEAKER' | 'STAFF' | 'SPONSOR';
 const ROLE_OPTIONS: EventRole[] = ['ATTENDEE', 'VIP', 'SPEAKER', 'STAFF', 'SPONSOR'];
@@ -27,10 +29,20 @@ const GuestsTab = () => {
   const { id } = useParams<{ id: string }>();
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'status' | 'registered'>('name');
+  const [page, setPage] = useState(1);
   const [importOpen, setImportOpen] = useState(false);
 
+  useEffect(() => {
+    setPage(1);
+  }, [id]);
+
   const { isLoading: contextLoading } = useEventContext();
-  const { data: guestsData, isLoading } = useEventGuests(id!, { search: search || undefined });
+  const { data: guestsData, isLoading } = useEventGuests(id!, {
+    page,
+    limit: GUESTS_PAGE_SIZE,
+    search: search || undefined,
+    sortBy,
+  });
   const checkInMutation = useCheckInAttendee(id!);
   const qc = useQueryClient();
   const setRoleMutation = useMutation({
@@ -70,6 +82,8 @@ const GuestsTab = () => {
   });
 
   const guests = guestsData?.guests ?? [];
+  const pagination = guestsData?.pagination;
+  const summary = guestsData?.summary;
 
   const sorted = [...guests].sort((a, b) => {
     if (sortBy === 'name') {
@@ -80,12 +94,13 @@ const GuestsTab = () => {
     if (sortBy === 'status') {
       return (a.status ?? '').localeCompare(b.status ?? '');
     }
-    // registered — fall back to id order (no registeredAt in Guest type)
+    // registered — fall back to backend order
     return 0;
   });
 
-  const checkedInCount = guests.filter((g) => g.checkedIn).length;
-  const waitlistCount  = guests.filter((g) => g.status === 'WAITLISTED').length;
+  const registeredCount = summary?.total ?? pagination?.total ?? guests.length;
+  const checkedInCount  = summary?.checkedIn ?? guests.filter((g) => g.checkedIn).length;
+  const waitlistCount   = summary?.waitlisted ?? guests.filter((g) => g.status === 'WAITLISTED').length;
 
   if (contextLoading) {
     return (
@@ -101,7 +116,7 @@ const GuestsTab = () => {
       {/* Summary row */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Registered', value: guests.length,   icon: Users },
+          { label: 'Registered', value: registeredCount, icon: Users },
           { label: 'Checked In', value: checkedInCount,  icon: CheckCircle2 },
           { label: 'Waitlisted', value: waitlistCount,   icon: Clock },
         ].map(({ label, value, icon: Icon }) => (
@@ -196,7 +211,10 @@ const GuestsTab = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by name or email…"
             className="pl-10"
           />
@@ -205,7 +223,10 @@ const GuestsTab = () => {
           {(['name', 'status', 'registered'] as const).map((key) => (
             <button
               key={key}
-              onClick={() => setSortBy(key)}
+              onClick={() => {
+                setSortBy(key);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
                 sortBy === key
                   ? 'border-primary/40 bg-primary/10 text-primary'
@@ -344,6 +365,33 @@ const GuestsTab = () => {
           </>
         )}
       </Surface>
+
+      {pagination && pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between pt-1">
+          <p className="text-xs text-muted-foreground">
+            Page {pagination.page} of {pagination.totalPages} · {pagination.total} guests
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1 || isLoading}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <span className="text-xs text-foreground px-2">{page}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => p + 1)}
+              disabled={!pagination.hasNext || isLoading}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

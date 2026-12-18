@@ -27,7 +27,7 @@ const OrgEventDetail = () => {
   const navigate = useNavigate();
 
   const { event, isLoading: eventLoading } = useEventContext();
-  const { data: guestsData, isLoading: guestsLoading, isError: guestsError } = useEventGuests(id!);
+  const { data: guestsData, isLoading: guestsLoading, isError: guestsError } = useEventGuests(id!, { limit: 8 });
   const publishMutation = usePublishEvent();
   const updateMutation = useUpdateEvent();
   const coverInputRef = useRef<HTMLInputElement>(null);
@@ -53,8 +53,9 @@ const OrgEventDetail = () => {
   });
 
   const guests       = guestsData?.guests ?? [];
-  const checkedIn    = guests.filter((g) => g.checkedIn).length;
-  const waitlisted   = guests.filter((g) => g.status === 'WAITLISTED').length;
+  const totalGuests  = guestsData?.summary?.total ?? guestsData?.pagination?.total ?? guests.length;
+  const checkedIn    = guestsData?.summary?.checkedIn ?? guests.filter((g) => g.checkedIn).length;
+  const waitlisted   = guestsData?.summary?.waitlisted ?? guests.filter((g) => g.status === 'WAITLISTED').length;
 
   const handleShare = () => {
     const link = `${window.location.origin}/e/${id}`;
@@ -307,7 +308,7 @@ const OrgEventDetail = () => {
         {/* Key Stats */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            { label: 'Registered',  value: guests.length,        icon: Users },
+            { label: 'Registered',  value: totalGuests,          icon: Users },
             { label: 'Checked In',  value: checkedIn,            icon: CheckCircle2 },
             { label: 'Waitlisted',  value: waitlisted,           icon: Clock },
             { label: 'Capacity',    value: event.capacity ?? 0,  icon: Users },
@@ -465,9 +466,9 @@ const OrgEventDetail = () => {
                   </motion.div>
                 );
               })}
-              {guests.length > 8 && (
+              {totalGuests > 8 && (
                 <p className="text-xs text-muted-foreground text-center pt-2">
-                  +{guests.length - 8} more ·{' '}
+                  +{totalGuests - 8} more ·{' '}
                   <Link to={`/organizer/events/${id}/guests`} className="text-primary hover:underline">View all</Link>
                 </p>
               )}

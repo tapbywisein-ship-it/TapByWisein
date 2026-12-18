@@ -4,6 +4,43 @@ import type { Event, EventQuestionType, Pagination } from './events.service';
 
 const API_URL = (import.meta.env.VITE_API_URL as string) || 'http://localhost:3000/api/v1';
 
+export const EVENT_EMAIL_TEMPLATE_KEYS = [
+  'registrationSuccessful',
+  'registrationApproved',
+  'registrationRejected',
+  'reminder3Days',
+  'reminder1Day',
+  'reminder12Hours',
+  'eventDayCheck',
+] as const;
+
+export type EventEmailTemplateKey = (typeof EVENT_EMAIL_TEMPLATE_KEYS)[number];
+
+export interface EventEmailTemplateItem {
+  subject: string;
+  body: string;
+  enabled?: boolean;
+}
+
+export type EventEmailTemplatesMap = Partial<Record<EventEmailTemplateKey, EventEmailTemplateItem>>;
+
+export type EmailTemplateTone = 'friendly' | 'professional' | 'energetic';
+
+export interface GenerateEmailTemplatesPayload {
+  title: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
+  timezone?: string;
+  location?: string;
+  organizerName?: string;
+  organizerCompany?: string;
+  requiresApproval?: boolean;
+  tone?: EmailTemplateTone;
+  templateKey?: EventEmailTemplateKey;
+  variant?: number;
+}
+
 export interface TicketTypePayload {
   id: string;
   name: string;
@@ -66,6 +103,7 @@ export interface CreateEventPayload {
   organizerCompany?: string | null;
   questions?: EventQuestionInput[];
   speakers?: EventSpeakerInput[];
+  emailTemplates?: EventEmailTemplatesMap | null;
 }
 
 export interface AttendeeItem {
@@ -93,6 +131,13 @@ export interface AttendeeItem {
     founderCard?: { status: string } | null;
     gamification?: { fkScore: number; level: number } | null;
   };
+}
+
+export interface GuestSummary {
+  total: number;
+  checkedIn: number;
+  waitlisted: number;
+  active: number;
 }
 
 export interface Guest {
@@ -196,12 +241,21 @@ export const organizerService = {
     return apiFetch<{ data: null }>(`/events/${id}/cancel`, { method: 'POST' });
   },
 
-  async getEventGuests(id: string, params: { page?: number; limit?: number; search?: string; status?: string } = {}) {
+  async getEventGuests(
+    id: string,
+    params: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      status?: string;
+      sortBy?: 'name' | 'status' | 'registered';
+    } = {}
+  ) {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => v !== undefined && qs.set(k, String(v)));
     const query = qs.toString() ? `?${qs.toString()}` : '';
-    // sendPaginated returns { data: [...guests...], pagination: {...} }
-    return apiFetch<{ data: Guest[]; pagination: Pagination }>(
+    // sendPaginated returns { data: [...guests...], pagination: {...}, summary?: {...} }
+    return apiFetch<{ data: Guest[]; pagination: Pagination; summary?: GuestSummary }>(
       `/organizer/events/${id}/guests${query}`
     );
   },
@@ -350,6 +404,18 @@ export const organizerService = {
 
   async getEventBlasts(eventId: string) {
     return apiFetch<{ data: EventBlastRecord[] }>(`/organizer/events/${eventId}/blasts`);
+  },
+
+  async generateEmailTemplates(payload: GenerateEmailTemplatesPayload) {
+    return apiFetch<{
+      data: {
+        templates: EventEmailTemplatesMap;
+        source: 'gemini' | 'openai' | 'template';
+      };
+    }>('/organizer/events/generate-email-templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 };
 

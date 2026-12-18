@@ -1,26 +1,43 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEventGuests, useCheckInAttendee } from '@/hooks/useOrganizer';
-import { CheckCircle2, Search, QrCode, Users, ScanLine, X, Radio } from 'lucide-react';
+import { CheckCircle2, Search, QrCode, Users, ScanLine, X, Radio, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { QrScanner } from '@/components/QrScanner';
 import { founderCardService } from '@/services/founderCard.service';
 
+const CHECKIN_PAGE_SIZE = 100;
+
 const CheckInPage = () => {
   const { id } = useParams<{ id: string }>();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
 
-  const { data: guestsData, isLoading } = useEventGuests(id!, { search: search || undefined, liveRefetch: true });
+  useEffect(() => {
+    setPage(1);
+  }, [id]);
+
+  const { data: guestsData, isLoading } = useEventGuests(id!, {
+    page,
+    limit: CHECKIN_PAGE_SIZE,
+    search: search || undefined,
+    liveRefetch: true,
+  });
   const checkInMutation = useCheckInAttendee(id!);
 
   const guests = guestsData?.guests ?? [];
+  const pagination = guestsData?.pagination;
+  const summary = guestsData?.summary;
   const notCheckedIn = guests.filter((g) => !g.checkedIn && g.status !== 'CANCELLED');
   const checkedIn = guests.filter((g) => g.checkedIn);
+  const totalCount = summary?.active ?? guests.filter((g) => g.status !== 'CANCELLED').length;
+  const checkedInCount = summary?.checkedIn ?? checkedIn.length;
+  const remainingCount = summary ? Math.max(0, summary.active - summary.checkedIn) : notCheckedIn.length;
 
   const handleCheckIn = async (userId: string, name: string) => {
     await checkInMutation.mutateAsync(userId);
@@ -41,7 +58,11 @@ const CheckInPage = () => {
   const checkInGuestById = async (registrationId: string): Promise<boolean> => {
     const guest = guests.find((g) => g.id === registrationId);
     if (!guest) {
-      toast.error('This ticket is not for this event.');
+      if ((pagination?.totalPages ?? 1) > 1) {
+        toast.error('Ticket not on this page — switch pages or search by name/email.');
+      } else {
+        toast.error('This ticket is not for this event.');
+      }
       return true; // handled (don't fall through to card lookup)
     }
     if (guest.checkedIn) {
@@ -75,6 +96,12 @@ const CheckInPage = () => {
       const userId = card.user.id;
       const guest = guests.find((g) => g.userId === userId);
       if (!guest) {
+        if ((pagination?.totalPages ?? 1) > 1) {
+          await checkInMutation.mutateAsync(userId);
+          const cardName = [card.user.profile?.firstName, card.user.profile?.lastName].filter(Boolean).join(' ') || 'Attendee';
+          toast.success(`${cardName} checked in via QR!`);
+          return;
+        }
         toast.error('This attendee is not registered for this event.');
         return;
       }
@@ -103,9 +130,9 @@ const CheckInPage = () => {
         {/* Stats */}
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: 'Total', value: guests.length, icon: Users },
-            { label: 'Checked In', value: checkedIn.length, icon: CheckCircle2 },
-            { label: 'Remaining', value: notCheckedIn.length, icon: QrCode },
+            { label: 'Total', value: totalCount, icon: Users },
+            { label: 'Checked In', value: checkedInCount, icon: CheckCircle2 },
+            { label: 'Remaining', value: remainingCount, icon: QrCode },
           ].map(({ label, value, icon: Icon }) => (
             <Surface key={label} padding="md" className="text-center">
               <Icon className="w-4 h-4 text-muted-foreground mx-auto mb-2" />
@@ -137,7 +164,10 @@ const CheckInPage = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search by name or email..."
               className="pl-10"
             />
@@ -151,7 +181,7 @@ const CheckInPage = () => {
             <div className="space-y-2">
               {[...Array(4)].map((_, i) => <div key={i} className="h-12 bg-muted/50 rounded-xl animate-pulse" />)}
             </div>
-          ) : notCheckedIn.length === 0 && !search ? (
+          ) : notCheckedIn.length === 0 && !search && (pagination?.totalPages ?? 1) <= 1 ? (
             <div className="text-center py-6">
               <CheckCircle2 className="w-8 h-8 text-emerald-400/60 mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">Everyone is checked in!</p>
@@ -211,6 +241,33 @@ const CheckInPage = () => {
             </div>
           )}
         </Surface>
+
+        {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted-foreground">
+              Page {pagination.page} of {pagination.totalPages} · {pagination.total} guests
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1 || isLoading}
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-xs text-foreground px-2">{page}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={!pagination.hasNext || isLoading}
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        )}
     </div>
   );
 };

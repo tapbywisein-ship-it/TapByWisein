@@ -68,6 +68,7 @@ const MessagesPage = lazy(() => import("./pages/attendee/Messages"));
 const MyTicketsPage = lazy(() => import("./pages/attendee/MyTickets"));
 const MyCalendarPage = lazy(() => import("./pages/attendee/MyCalendar"));
 const CheckInLanding = lazy(() => import("./pages/CheckInLanding"));
+const AttendanceCheckPage = lazy(() => import("./pages/AttendanceCheck"));
 const ClaimAccountPage = lazy(() => import("./pages/ClaimAccount"));
 const NetworkSearchPage = lazy(() => import("./pages/attendee/NetworkSearch"));
 
@@ -278,6 +279,8 @@ const App = () => (
           <Route path="/event/:id/attendees" element={<ProtectedRoute><EventAttendeesPage /></ProtectedRoute>} />
           {/* Check-in via QR poster URL — auth gate handled inside the page */}
           <Route path="/checkin/:token" element={<CheckInLanding />} />
+          {/* Public tokenized event-day attendance confirmation / release link */}
+          <Route path="/attendance-check/:token" element={<AttendanceCheckPage />} />
           {/* Magic-link account claim from CSV invitation email */}
           <Route path="/claim/:token" element={<ClaimAccountPage />} />
           <Route path="/apply-card" element={<ProtectedRoute><ApplyCardPage /></ProtectedRoute>} />
