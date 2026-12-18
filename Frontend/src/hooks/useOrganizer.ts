@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { organizerService, CreateEventPayload } from '@/services/organizer.service';
 import { eventKeys } from '@/hooks/useEvents';
 import type { Event, Pagination } from '@/services/events.service';
-import type { Guest, AttendeeItem } from '@/services/organizer.service';
+import type { Guest, GuestSummary, AttendeeItem } from '@/services/organizer.service';
 import { useAppStore } from '@/store/appStore';
 import { toast } from 'sonner';
 
@@ -99,10 +99,11 @@ export function useEventGuests(eventId: string, params: Record<string, unknown> 
   return useQuery({
     queryKey: orgKeys.guests(eventId, apiParams),
     queryFn: () => organizerService.getEventGuests(eventId, apiParams as Parameters<typeof organizerService.getEventGuests>[1]),
-    // sendPaginated returns { data: [...guests...], pagination: {...} }
+    // sendPaginated returns { data: [...guests...], pagination: {...}, summary?: {...} }
     select: (res) => ({
       guests: res.data as Guest[],
       pagination: res.pagination as Pagination,
+      summary: res.summary as GuestSummary | undefined,
     }),
     enabled: !!eventId,
     refetchInterval: liveRefetch ? 15_000 : false,

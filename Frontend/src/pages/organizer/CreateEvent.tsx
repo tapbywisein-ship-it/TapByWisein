@@ -20,6 +20,8 @@ import { EVENT_CATEGORIES } from '@/constants/categories';
 import { getCountryOptions, getStateOptions, getCityOptions, type GeoOption } from '@/lib/geo';
 import { apiUpload } from '@/services/api';
 import { eventsService, type EventQuestionType } from '@/services/events.service';
+import type { EventEmailTemplatesMap } from '@/services/organizer.service';
+import { EventEmailTemplatesSection } from '@/components/EventEmailTemplatesSection';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -238,6 +240,7 @@ const CreateEventPage = () => {
   const [uploading, setUploading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>('');
   const [locationExpanded, setLocationExpanded] = useState(false);
+  const [emailTemplates, setEmailTemplates] = useState<EventEmailTemplatesMap>({});
   // Open by default: description is required, so it shouldn't look optional.
   const [descExpanded, setDescExpanded] = useState(true);
 
@@ -478,6 +481,9 @@ const CreateEventPage = () => {
         organizerCompany: ev.organizerCompany ?? '',
       }));
       if (ev.coverImage) setImagePreview(ev.coverImage);
+      if (ev.emailTemplates && typeof ev.emailTemplates === 'object') {
+        setEmailTemplates(ev.emailTemplates);
+      }
     })();
   }, [isEdit, editEvent]);
 
@@ -841,6 +847,20 @@ const CreateEventPage = () => {
       speakers: isEdit
         ? (prefilledSpeakersRef.current ? speakersPayload : undefined)
         : (speakersPayload.length > 0 ? speakersPayload : undefined),
+      emailTemplates: (() => {
+        const cleaned: EventEmailTemplatesMap = {};
+        for (const [k, v] of Object.entries(emailTemplates)) {
+          if (v && v.subject.trim() && v.body.trim()) {
+            cleaned[k as keyof EventEmailTemplatesMap] = {
+              subject: v.subject.trim(),
+              body: v.body.trim(),
+              enabled: v.enabled !== false,
+            };
+          }
+        }
+        if (Object.keys(cleaned).length > 0) return cleaned;
+        return isEdit ? null : undefined;
+      })(),
     };
 
     try {
@@ -2274,6 +2294,31 @@ const CreateEventPage = () => {
                     </div>
                   )}
               </div>
+
+              {/* ── AI-Generated Automated Email Templates ── */}
+              <EventEmailTemplatesSection
+                value={emailTemplates}
+                onChange={setEmailTemplates}
+                eventContext={{
+                  title: form.title,
+                  description: form.description,
+                  startDate: toISO(form.startDate, form.startTime) ?? undefined,
+                  endDate: toISO(form.endDate, form.endTime) ?? undefined,
+                  timezone: form.timezone,
+                  location: [
+                    form.address,
+                    form.city,
+                    stateOptions.find((s) => s.code === form.state)?.name ?? form.state,
+                    countryOptions.find((c) => c.code === form.country)?.name ?? form.country,
+                  ]
+                    .filter(Boolean)
+                    .join(', '),
+                  organizerName: form.organizerName,
+                  organizerCompany: form.organizerCompany,
+                  requiresApproval: form.requiresApproval,
+                }}
+                isDark={isDark}
+              />
 
               {/* Submit button — matches primary CTA across the app */}
               <Button
