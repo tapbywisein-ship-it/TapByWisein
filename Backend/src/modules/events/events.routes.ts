@@ -9,6 +9,7 @@ import {
   updateEventSchema,
   searchEventsSchema,
   rsvpGuestSchema,
+  attendanceCheckResponseSchema,
 } from './events.validation';
 
 const router = Router();
@@ -22,6 +23,15 @@ router.get(
 );
 router.get('/my', authenticate, eventsController.getMyEvents.bind(eventsController));
 router.get('/saved', authenticate, eventsController.listSaved.bind(eventsController));
+router.get(
+  '/attendance-check/:token',
+  eventsController.getAttendanceCheck.bind(eventsController)
+);
+router.post(
+  '/attendance-check/:token',
+  validate(attendanceCheckResponseSchema),
+  eventsController.respondAttendanceCheck.bind(eventsController)
+);
 router.get(
   '/organizer',
   authenticate,

@@ -7,6 +7,7 @@ import { parsePaginationQuery, buildPaginationMeta } from '@utils/pagination';
 import { SCORE_VALUES } from '@config/constants';
 import { CreateEventDto, UpdateEventDto, SearchEventsDto, RsvpGuestDto } from './events.validation';
 import { sendEmail, eventRsvpConfirmationEmail, escapeHtml } from '@utils/email';
+import { resolveEventEmailContent } from '@utils/eventEmailTemplates';
 import { env } from '@config/env';
 import logger from '@utils/logger';
 import gamificationService from '@modules/gamification/gamification.service';
@@ -31,12 +32,16 @@ const PUBLIC_ORGANIZER_SELECT = {
 // venue's check-in poster QR, so it must never be sent on public endpoints
 // (anyone holding it can self check-in remotely). Organizers get it from
 // getOrCreateCheckInToken, which checks they own the event.
-function withoutPrivateEventFields<T extends { checkInToken: string | null; checkInTokenExpiresAt: Date | null }>(
-  event: T
-) {
+function withoutPrivateEventFields<
+  T extends {
+    checkInToken: string | null;
+    checkInTokenExpiresAt: Date | null;
+    emailTemplates?: unknown;
+  },
+>(event: T, includeOrganizerConfig = false) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { checkInToken, checkInTokenExpiresAt, ...publicEvent } = event;
-  return publicEvent;
+  const { checkInToken, checkInTokenExpiresAt, emailTemplates, ...publicEvent } = event;
+  return includeOrganizerConfig ? { ...publicEvent, emailTemplates } : publicEvent;
 }
 
 // Maps a Prisma User (with profile / founderCard / gamification eager-loaded)
@@ -220,6 +225,7 @@ export class EventsService {
         visibility: dto.visibility ?? 'PUBLIC',
         timezone: dto.timezone ?? 'UTC',
         ticketTypes: dto.ticketTypes ? JSON.parse(JSON.stringify(dto.ticketTypes)) : undefined,
+        emailTemplates: dto.emailTemplates ? JSON.parse(JSON.stringify(dto.emailTemplates)) : undefined,
         communityId: dto.communityId ?? null,
         status: 'DRAFT',
         ...(dto.questions && dto.questions.length > 0 && {
@@ -310,6 +316,10 @@ export class EventsService {
           ...(dto.communityId !== undefined && { communityId: dto.communityId || null }),
           ...(dto.ticketTypes !== undefined && {
             ticketTypes: dto.ticketTypes === null ? Prisma.JsonNull : JSON.parse(JSON.stringify(dto.ticketTypes)),
+          }),
+          ...(dto.emailTemplates !== undefined && {
+            emailTemplates:
+              dto.emailTemplates === null ? Prisma.JsonNull : JSON.parse(JSON.stringify(dto.emailTemplates)),
           }),
         },
         include: { organizer: { select: PUBLIC_ORGANIZER_SELECT } },
@@ -468,7 +478,7 @@ export class EventsService {
     for (const t of tierCounts) if (t.ticketTierId) soldByTier[t.ticketTierId] = t._count._all;
 
     return {
-      ...withoutPrivateEventFields(event),
+      ...withoutPrivateEventFields(event, !!userId && event.organizerId === userId),
       registeredCount: event._count.registrations,
       registrationStatus,
       soldByTier,
@@ -702,9 +712,32 @@ export class EventsService {
         const newStatus = requiresApproval ? 'PENDING_APPROVAL' : 'REGISTERED';
         const updated = await prisma.eventRegistration.update({
           where: { id: existing.id },
-          data: { status: newStatus },
+          data: {
+            status: newStatus,
+            reminder3dSentAt: null,
+            reminder1dSentAt: null,
+            reminder12hSentAt: null,
+            dayCheckSentAt: null,
+            attendanceConfirmed: null,
+            attendanceRespondedAt: null,
+          },
         });
         await this.saveRegistrationAnswers(updated.id, validAnswers);
+        if (requiresApproval) {
+          this.sendRegistrationReceivedEmail(updated.id, true).catch((err) =>
+            logger.warn('Failed to send registration received email', {
+              registrationId: updated.id,
+              err,
+            })
+          );
+        } else {
+          this.sendRegistrationConfirmation(updated.id, 'registrationSuccessful').catch((err) =>
+            logger.warn('Failed to send re-registration confirmation', {
+              registrationId: updated.id,
+              err,
+            })
+          );
+        }
         return {
           registration: updated,
           message: requiresApproval
@@ -750,6 +783,13 @@ export class EventsService {
           { eventId, registrationId: registration.id }
         )
         .catch(() => {});
+      // Also confirm to the attendee that their registration has been received.
+      this.sendRegistrationReceivedEmail(registration.id, true).catch((err) =>
+        logger.warn('Failed to send registration received email', {
+          registrationId: registration.id,
+          err,
+        })
+      );
       return {
         registration,
         message: 'Request submitted — the organizer will review shortly',
@@ -903,7 +943,7 @@ export class EventsService {
       })
       .catch(() => {});
 
-    this.sendRegistrationConfirmation(reg.id).catch((err) =>
+    this.sendRegistrationConfirmation(reg.id, 'registrationApproved').catch((err) =>
       logger.error('Failed to send approval confirmation', {
         error: err instanceof Error ? err.message : String(err),
         stack: err instanceof Error ? err.stack : undefined,
@@ -912,15 +952,106 @@ export class EventsService {
     );
   }
 
-  /** Build and enqueue the confirmation email with an attached QR ticket. */
-  private async sendRegistrationConfirmation(registrationId: string): Promise<void> {
+  /**
+   * Called when an organizer denies a PENDING_APPROVAL registration.
+   */
+  async onRegistrationRejected(registrationId: string): Promise<void> {
     const reg = await prisma.eventRegistration.findUnique({
       where: { id: registrationId },
       include: {
         event: {
           include: {
             organizer: {
-              select: { id: true, email: true, profile: { select: { firstName: true } } },
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { firstName: true, lastName: true, company: true } },
+              },
+            },
+          },
+        },
+        user: {
+          include: { profile: { select: { firstName: true, lastName: true } } },
+        },
+      },
+    });
+    if (!reg) return;
+
+    const firstName = reg.user.profile?.firstName ?? 'there';
+    const resolved = resolveEventEmailContent(reg.event, firstName, 'registrationRejected');
+    if (!resolved.enabled) return;
+
+    const { addEmailJob } = await import('@jobs/email.queue');
+    await addEmailJob('registrationRejected', {
+      to: reg.user.email,
+      name: firstName,
+      eventTitle: reg.event.title,
+      eventDate: resolved.eventDate,
+      eventUrl: resolved.eventUrl,
+      customSubject: resolved.customSubject,
+      customBodyHtml: resolved.customBodyHtml,
+    });
+  }
+
+  private async sendRegistrationReceivedEmail(
+    registrationId: string,
+    requiresApproval: boolean
+  ): Promise<void> {
+    const reg = await prisma.eventRegistration.findUnique({
+      where: { id: registrationId },
+      include: {
+        event: {
+          include: {
+            organizer: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { firstName: true, lastName: true, company: true } },
+              },
+            },
+          },
+        },
+        user: {
+          include: { profile: { select: { firstName: true, lastName: true } } },
+        },
+      },
+    });
+    if (!reg) return;
+
+    const firstName = reg.user.profile?.firstName ?? 'there';
+    const resolved = resolveEventEmailContent(reg.event, firstName, 'registrationSuccessful');
+    if (!resolved.enabled) return;
+
+    const { addEmailJob } = await import('@jobs/email.queue');
+    await addEmailJob('registrationReceived', {
+      to: reg.user.email,
+      name: firstName,
+      eventTitle: reg.event.title,
+      eventDate: resolved.eventDate,
+      eventLocation: resolved.eventLocation,
+      eventUrl: resolved.eventUrl,
+      requiresApproval,
+      customSubject: resolved.customSubject,
+      customBodyHtml: resolved.customBodyHtml,
+    });
+  }
+
+  /** Build and enqueue the confirmation email with an attached QR ticket. */
+  private async sendRegistrationConfirmation(
+    registrationId: string,
+    templateKey: 'registrationSuccessful' | 'registrationApproved' = 'registrationSuccessful'
+  ): Promise<void> {
+    const reg = await prisma.eventRegistration.findUnique({
+      where: { id: registrationId },
+      include: {
+        event: {
+          include: {
+            organizer: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { firstName: true, lastName: true, company: true } },
+              },
             },
           },
         },
@@ -934,16 +1065,7 @@ export class EventsService {
     // Encode the registration id — organizer check-in scanner can resolve it.
     const qrPngBase64 = await qrModule.generateQrPng(`reg:${reg.id}`);
     const firstName = reg.user.profile?.firstName ?? 'there';
-    const eventUrl = `${env.FRONTEND_URL}/e/${reg.event.id}`;
-    const date = new Date(reg.event.startDate).toLocaleString('en-IN', {
-      dateStyle: 'full',
-      timeStyle: 'short',
-      timeZone: reg.event.timezone ?? 'Asia/Kolkata',
-    });
-    const location =
-      reg.event.locationType === 'VIRTUAL'
-        ? (reg.event.meetingUrl ?? 'Online')
-        : [reg.event.city, reg.event.country].filter(Boolean).join(', ') || 'TBD';
+    const resolved = resolveEventEmailContent(reg.event, firstName, templateKey);
 
     // Which tier they registered for + its perks, so the confirmation shows
     // what the ticket actually includes (organizers already collect this at
@@ -953,26 +1075,36 @@ export class EventsService {
       : [];
     const matchedTier = reg.ticketTierId ? tiers.find((t) => t.id === reg.ticketTierId) : undefined;
 
-    // Breadcrumb so this path is traceable in prod logs: if you see this line
-    // but no matching "Email sent" / "Failed to send" afterwards, the job was
-    // enqueued but never processed (a dead queue consumer), not a Resend error.
-    logger.info('Queuing registration confirmation', {
-      registrationId: reg.id,
-      to: reg.user.email,
-      eventId: reg.event.id,
-    });
     const { addEmailJob } = await import('@jobs/email.queue');
-    await addEmailJob('eventRegistrationConfirmation', {
-      to: reg.user.email,
-      name: firstName,
-      eventTitle: reg.event.title,
-      eventDate: date,
-      eventLocation: location,
-      eventUrl,
-      qrPngBase64,
-      ticketTierName: reg.ticketTierName ?? undefined,
-      ticketBenefits: matchedTier?.benefits ?? undefined,
-    });
+
+    if (resolved.enabled) {
+      // Breadcrumb so this path is traceable in prod logs: if you see this line
+      // but no matching "Email sent" / "Failed to send" afterwards, the job was
+      // enqueued but never processed (a dead queue consumer), not a Resend error.
+      logger.info('Queuing registration confirmation', {
+        registrationId: reg.id,
+        to: reg.user.email,
+        eventId: reg.event.id,
+        templateKey,
+      });
+      const defaultSubject =
+        templateKey === 'registrationApproved'
+          ? `You're approved for ${reg.event.title}!`
+          : `You're in: ${reg.event.title}`;
+      await addEmailJob('eventRegistrationConfirmation', {
+        to: reg.user.email,
+        name: firstName,
+        eventTitle: reg.event.title,
+        eventDate: resolved.eventDate,
+        eventLocation: resolved.eventLocation,
+        eventUrl: resolved.eventUrl,
+        qrPngBase64,
+        ticketTierName: reg.ticketTierName ?? undefined,
+        ticketBenefits: matchedTier?.benefits ?? undefined,
+        customSubject: resolved.customSubject ?? defaultSubject,
+        customBodyHtml: resolved.customBodyHtml,
+      });
+    }
 
     // Notify the organizer too — every confirmed-registration path (free,
     // paid, organizer-approved) routes through this one function, so this is
@@ -1082,15 +1214,19 @@ export class EventsService {
     // the smooth Luma auto-sign-in flow.
     const hasPassword = !!user.password;
 
-    // Fire-and-forget confirmation email.
-    const eventUrl = `${env.FRONTEND_URL}/e/${eventId}`;
-    sendEmail(
-      user.email,
-      `You're going to ${event.title}`,
-      eventRsvpConfirmationEmail(user.profile?.firstName ?? dto.name, event.title, eventUrl)
-    ).catch((err: Error) =>
-      logger.error('Failed to send RSVP confirmation', { email: user.email, error: err.message })
-    );
+    // Only send an extra RSVP reminder when they were already registered; a
+    // fresh registerForEvent() call already queued the QR confirmation or
+    // registration-received email above.
+    if (alreadyRegistered && alreadyRegistered.status === 'REGISTERED') {
+      const eventUrl = `${env.FRONTEND_URL}/e/${eventId}`;
+      sendEmail(
+        user.email,
+        `You're going to ${event.title}`,
+        eventRsvpConfirmationEmail(user.profile?.firstName ?? dto.name, event.title, eventUrl)
+      ).catch((err: Error) =>
+        logger.error('Failed to send RSVP confirmation', { email: user.email, error: err.message })
+      );
+    }
 
     // Auto-sign-in tokens removed — Supabase Auth handles session management.
     // Guests must sign in via Supabase (email/password or Google) to manage their registration.
@@ -1119,7 +1255,11 @@ export class EventsService {
     };
   }
 
-  async cancelRegistration(eventId: string, userId: string): Promise<void> {
+  async cancelRegistration(
+    eventId: string,
+    userId: string,
+    opts?: { skipGenericOrganizerNotification?: boolean }
+  ): Promise<{ promotedUserId: string | null }> {
     const registration = await prisma.eventRegistration.findUnique({
       where: { eventId_userId: { eventId, userId } },
     });
@@ -1201,31 +1341,33 @@ export class EventsService {
 
     // Notify the organizer that an attendee dropped (so they can follow up /
     // backfill). Best-effort; never blocks the cancel.
-    try {
-      const event = await prisma.event.findUnique({
-        where: { id: eventId },
-        select: { organizerId: true, title: true },
-      });
-      const attendee = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { profile: { select: { firstName: true, lastName: true } } },
-      });
-      if (event) {
-        const who = attendee?.profile
-          ? `${attendee.profile.firstName} ${attendee.profile.lastName}`.trim()
-          : 'An attendee';
-        await notificationsService
-          .createNotification(
-            event.organizerId,
-            'SYSTEM',
-            'A registration was cancelled',
-            `${who} cancelled their registration for "${event.title}".`,
-            { eventId, userId }
-          )
-          .catch(() => {});
+    if (!opts?.skipGenericOrganizerNotification) {
+      try {
+        const event = await prisma.event.findUnique({
+          where: { id: eventId },
+          select: { organizerId: true, title: true },
+        });
+        const attendee = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { profile: { select: { firstName: true, lastName: true } } },
+        });
+        if (event) {
+          const who = attendee?.profile
+            ? `${attendee.profile.firstName} ${attendee.profile.lastName}`.trim()
+            : 'An attendee';
+          await notificationsService
+            .createNotification(
+              event.organizerId,
+              'SYSTEM',
+              'A registration was cancelled',
+              `${who} cancelled their registration for "${event.title}".`,
+              { eventId, userId }
+            )
+            .catch(() => {});
+        }
+      } catch (err) {
+        logger.warn('Failed to notify organizer of cancellation', { eventId, err });
       }
-    } catch (err) {
-      logger.warn('Failed to notify organizer of cancellation', { eventId, err });
     }
 
     // Refund a paid ticket on cancellation (best-effort; Razorpay only).
@@ -1244,6 +1386,167 @@ export class EventsService {
         });
       }
     }
+
+    return { promotedUserId };
+  }
+
+  async getAttendanceCheckInfo(token: string) {
+    const reg = await prisma.eventRegistration.findUnique({
+      where: { attendanceToken: token },
+      include: {
+        user: { select: { profile: { select: { firstName: true, lastName: true } } } },
+        event: {
+          select: {
+            id: true,
+            title: true,
+            startDate: true,
+            endDate: true,
+            timezone: true,
+            locationType: true,
+            address: true,
+            city: true,
+            country: true,
+            coverImage: true,
+            status: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+    if (!reg || reg.event.deletedAt) throw new NotFoundError('Attendance invitation');
+
+    const attendeeName = reg.user.profile
+      ? `${reg.user.profile.firstName} ${reg.user.profile.lastName}`.trim()
+      : 'Guest';
+
+    return {
+      registrationId: reg.id,
+      status: reg.status,
+      attendanceConfirmed: reg.attendanceConfirmed,
+      attendanceRespondedAt: reg.attendanceRespondedAt,
+      attendeeName,
+      event: {
+        id: reg.event.id,
+        title: reg.event.title,
+        startDate: reg.event.startDate,
+        endDate: reg.event.endDate,
+        timezone: reg.event.timezone,
+        locationType: reg.event.locationType,
+        address: reg.event.address,
+        city: reg.event.city,
+        country: reg.event.country,
+        coverImage: reg.event.coverImage,
+        status: reg.event.status,
+      },
+    };
+  }
+
+  async respondToAttendanceCheck(token: string, response: 'attending' | 'not_attending') {
+    const reg = await prisma.eventRegistration.findUnique({
+      where: { attendanceToken: token },
+      include: {
+        user: {
+          select: {
+            email: true,
+            profile: { select: { firstName: true, lastName: true } },
+          },
+        },
+        event: {
+          include: {
+            organizer: {
+              select: {
+                id: true,
+                email: true,
+                profile: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!reg || reg.event.deletedAt) throw new NotFoundError('Attendance invitation');
+    if (reg.event.status === 'CANCELLED') {
+      throw new BadRequestError('This event has been cancelled');
+    }
+
+    if (response === 'attending') {
+      if (reg.status === 'CANCELLED') {
+        throw new BadRequestError('This registration has already been cancelled');
+      }
+      await prisma.eventRegistration.update({
+        where: { id: reg.id },
+        data: {
+          attendanceConfirmed: true,
+          attendanceRespondedAt: new Date(),
+        },
+      });
+      return {
+        status: reg.status,
+        attendanceConfirmed: true,
+        waitlistPromoted: false,
+        message: "Thanks for confirming! We look forward to seeing you today.",
+      };
+    }
+
+    if (reg.status === 'ATTENDED' || reg.checkedIn) {
+      throw new BadRequestError('You have already checked in to this event');
+    }
+
+    await prisma.eventRegistration.update({
+      where: { id: reg.id },
+      data: {
+        attendanceConfirmed: false,
+        attendanceRespondedAt: new Date(),
+      },
+    });
+
+    let promotedUserId: string | null = null;
+    if (reg.status !== 'CANCELLED') {
+      const cancelResult = await this.cancelRegistration(reg.eventId, reg.userId, {
+        skipGenericOrganizerNotification: true,
+      });
+      promotedUserId = cancelResult.promotedUserId;
+
+      const attendeeName = reg.user.profile
+        ? `${reg.user.profile.firstName} ${reg.user.profile.lastName}`.trim() || reg.user.email
+        : reg.user.email;
+      const organizerName = reg.event.organizer.profile?.firstName?.trim() || 'there';
+
+      notificationsService
+        .createNotification(
+          reg.event.organizerId,
+          'SYSTEM',
+          'Spot released from event-day check',
+          promotedUserId
+            ? `${attendeeName} confirmed they cannot attend "${reg.event.title}" today. Their spot was automatically filled from the waitlist.`
+            : `${attendeeName} confirmed they cannot attend "${reg.event.title}" today. Their registration was cancelled so the spot is open for others.`,
+          { eventId: reg.eventId, userId: reg.userId }
+        )
+        .catch(() => {});
+
+      const { addEmailJob } = await import('@jobs/email.queue');
+      addEmailJob('hostAttendanceDeclined', {
+        to: reg.event.organizer.email,
+        name: organizerName,
+        attendeeName,
+        eventTitle: reg.event.title,
+        attendeesUrl: `${env.FRONTEND_URL}/organizer/events/${reg.eventId}/guests`,
+        waitlistPromoted: !!promotedUserId,
+      }).catch((err) =>
+        logger.warn('Failed to email host about declined event-day check', {
+          eventId: reg.eventId,
+          registrationId: reg.id,
+          err,
+        })
+      );
+    }
+
+    return {
+      status: 'CANCELLED' as const,
+      attendanceConfirmed: false,
+      waitlistPromoted: !!promotedUserId,
+      message: 'Thanks for letting us know. Your spot has been released and the host has been notified.',
+    };
   }
 
   async getMyEvents(userId: string, page?: number, limit?: number) {
@@ -2169,6 +2472,7 @@ export class EventsService {
             capacity: src.capacity,
             ticketPrice: src.ticketPrice,
             ticketTypes: src.ticketTypes ?? undefined,
+            emailTemplates: src.emailTemplates ?? undefined,
             coverImage: src.coverImage,
             tags: src.tags,
             category: src.category,

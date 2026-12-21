@@ -17,6 +17,7 @@ import {
   updateQuestionSchema,
   registrationActionSchema,
   setEventRoleSchema,
+  generateEmailTemplatesSchema,
 } from './organizer.validation';
 
 const router = Router();
@@ -25,6 +26,11 @@ const router = Router();
 router.use(authenticate, authorize('ORGANIZER', 'ADMIN'));
 
 router.get('/dashboard', organizerController.getDashboardStats.bind(organizerController));
+router.post(
+  '/events/generate-email-templates',
+  validate(generateEmailTemplatesSchema),
+  organizerController.generateEmailTemplates.bind(organizerController)
+);
 router.get('/leads', organizerController.getLeads.bind(organizerController));
 router.put(
   '/leads/:id',

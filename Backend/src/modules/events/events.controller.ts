@@ -267,6 +267,19 @@ export class EventsController {
     const data = await eventsService.listVisitors(id, callerId);
     sendSuccess(res, data, 'Visitors retrieved');
   }
+
+  async getAttendanceCheck(req: Request, res: Response): Promise<void> {
+    const { token } = req.params as Record<string, string>;
+    const data = await eventsService.getAttendanceCheckInfo(token);
+    sendSuccess(res, data, 'Attendance check details retrieved');
+  }
+
+  async respondAttendanceCheck(req: Request, res: Response): Promise<void> {
+    const { token } = req.params as Record<string, string>;
+    const { response } = req.body as { response: 'attending' | 'not_attending' };
+    const result = await eventsService.respondToAttendanceCheck(token, response);
+    sendSuccess(res, result, result.message);
+  }
 }
 
 export default new EventsController();

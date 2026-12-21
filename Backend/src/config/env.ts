@@ -82,6 +82,15 @@ const envSchema = z.object({
     .string()
     .default('false')
     .transform((v) => v === 'true'),
+
+  // Optional AI providers for event email template generation (falls back cleanly
+  // to event-aware deterministic templates when both keys are unset).
+  GEMINI_API_KEY: z.string().default(''),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  OPENAI_API_KEY: z.string().default(''),
+  OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  // Optional secret for triggering scheduled notifications via HTTP (e.g. external cron on Render free tier).
+  CRON_SECRET: z.string().default(''),
 });
 
 const parseResult = envSchema.safeParse(process.env);

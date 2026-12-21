@@ -939,10 +939,17 @@ export class OrganizerService {
     });
 
     // On approval, issue the ticket perks (score + lead + QR confirmation email).
+    const { default: eventsService } = await import('@modules/events/events.service');
     if (action === 'APPROVE') {
-      const { default: eventsService } = await import('@modules/events/events.service');
       eventsService.onRegistrationApproved(reg.id).catch((err) =>
         logger.error('onRegistrationApproved failed after approval', {
+          registrationId: reg.id,
+          err,
+        })
+      );
+    } else {
+      eventsService.onRegistrationRejected(reg.id).catch((err) =>
+        logger.error('onRegistrationRejected failed after denial', {
           registrationId: reg.id,
           err,
         })
@@ -1392,7 +1399,8 @@ export class OrganizerService {
     page?: number,
     limit?: number,
     search?: string,
-    status?: string
+    status?: string,
+    sortBy?: string
   ) {
     const event = await prisma.event.findFirst({
       where: { id: eventId, organizerId, deletedAt: null },
@@ -1420,30 +1428,46 @@ export class OrganizerService {
       };
     }
 
-    const [registrations, total] = await Promise.all([
-      prisma.eventRegistration.findMany({
-        where,
-        include: {
-          user: {
-            include: {
-              profile: {
-                select: {
-                  firstName: true,
-                  lastName: true,
-                  avatar: true,
-                  company: true,
-                  position: true,
+    const orderBy =
+      sortBy === 'name'
+        ? [
+            { user: { profile: { firstName: 'asc' as const } } },
+            { user: { profile: { lastName: 'asc' as const } } },
+            { user: { email: 'asc' as const } },
+          ]
+        : sortBy === 'status'
+          ? [{ status: 'asc' as const }, { registeredAt: 'desc' as const }]
+          : { registeredAt: 'desc' as const };
+
+    const [registrations, total, summaryTotal, checkedInCount, waitlistedCount, activeCount] =
+      await Promise.all([
+        prisma.eventRegistration.findMany({
+          where,
+          include: {
+            user: {
+              include: {
+                profile: {
+                  select: {
+                    firstName: true,
+                    lastName: true,
+                    avatar: true,
+                    company: true,
+                    position: true,
+                  },
                 },
               },
             },
           },
-        },
-        skip: pagination.skip,
-        take: pagination.limit,
-        orderBy: { registeredAt: 'desc' },
-      }),
-      prisma.eventRegistration.count({ where }),
-    ]);
+          skip: pagination.skip,
+          take: pagination.limit,
+          orderBy,
+        }),
+        prisma.eventRegistration.count({ where }),
+        prisma.eventRegistration.count({ where: { eventId } }),
+        prisma.eventRegistration.count({ where: { eventId, checkedIn: true } }),
+        prisma.eventRegistration.count({ where: { eventId, status: 'WAITLISTED' } }),
+        prisma.eventRegistration.count({ where: { eventId, status: { not: 'CANCELLED' } } }),
+      ]);
 
     return {
       guests: registrations.map((r) => ({
@@ -1461,6 +1485,12 @@ export class OrganizerService {
         profile: r.user.profile,
       })),
       pagination: buildPaginationMeta(total, pagination.page, pagination.limit),
+      summary: {
+        total: summaryTotal,
+        checkedIn: checkedInCount,
+        waitlisted: waitlistedCount,
+        active: activeCount,
+      },
       event: { id: event.id, title: event.title, capacity: event.capacity },
     };
   }

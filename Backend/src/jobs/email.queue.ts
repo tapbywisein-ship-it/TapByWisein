@@ -7,7 +7,12 @@ import {
   connectionRequestEmail,
   founderCardApprovedEmail,
   eventReminderEmail,
+  eventTimedReminderEmail,
   eventRegistrationConfirmationEmail,
+  registrationReceivedEmail,
+  registrationRejectedEmail,
+  eventDayAttendanceCheckEmail,
+  hostAttendanceDeclinedEmail,
   newRegistrationEmail,
   newMessageEmail,
   waitlistPromotedEmail,
@@ -24,6 +29,10 @@ export type EmailJobType =
   | 'founderCardApproved'
   | 'eventReminder'
   | 'eventRegistrationConfirmation'
+  | 'registrationReceived'
+  | 'registrationRejected'
+  | 'eventDayCheck'
+  | 'hostAttendanceDeclined'
   | 'newRegistration'
   | 'newMessage'
   | 'waitlistPromoted'
@@ -46,6 +55,13 @@ export interface EmailJobData {
   conversationUrl?: string;
   subject?: string;
   bodyHtml?: string;
+  customSubject?: string;
+  customBodyHtml?: string;
+  timeframeLabel?: string;
+  requiresApproval?: boolean;
+  confirmUrl?: string;
+  declineUrl?: string;
+  waitlistPromoted?: boolean;
   ticketTierName?: string;
   ticketBenefits?: string[];
   attendeeName?: string;
@@ -196,14 +212,28 @@ async function processEmailJob(data: EmailJobData): Promise<void> {
       if (!data.eventTitle || !data.eventDate || !data.eventLocation || !data.eventUrl) {
         throw new Error('Event details required');
       }
-      html = eventReminderEmail(
-        data.name,
-        data.eventTitle,
-        data.eventDate,
-        data.eventLocation,
-        data.eventUrl
-      );
-      subject = `Reminder: ${data.eventTitle} is tomorrow!`;
+      if (data.timeframeLabel || data.customBodyHtml) {
+        html = eventTimedReminderEmail(
+          data.name,
+          data.eventTitle,
+          data.eventDate,
+          data.eventLocation,
+          data.eventUrl,
+          data.timeframeLabel ?? 'tomorrow',
+          data.customBodyHtml
+        );
+        subject =
+          data.customSubject || `Reminder: ${data.eventTitle} is ${data.timeframeLabel ?? 'tomorrow'}!`;
+      } else {
+        html = eventReminderEmail(
+          data.name,
+          data.eventTitle,
+          data.eventDate,
+          data.eventLocation,
+          data.eventUrl
+        );
+        subject = data.customSubject || `Reminder: ${data.eventTitle} is tomorrow!`;
+      }
       break;
     case 'eventRegistrationConfirmation': {
       if (!data.eventTitle || !data.eventDate || !data.eventUrl) {
@@ -217,9 +247,10 @@ async function processEmailJob(data: EmailJobData): Promise<void> {
         data.eventUrl,
         !!data.qrPngBase64,
         data.ticketTierName,
-        data.ticketBenefits
+        data.ticketBenefits,
+        data.customBodyHtml
       );
-      subject = `You're in: ${data.eventTitle}`;
+      subject = data.customSubject || `You're in: ${data.eventTitle}`;
       if (data.qrPngBase64) {
         await sendEmailWithAttachments(data.to, subject, html, [
           {
@@ -234,6 +265,62 @@ async function processEmailJob(data: EmailJobData): Promise<void> {
       }
       break;
     }
+    case 'registrationReceived':
+      if (!data.eventTitle || !data.eventDate || !data.eventUrl) {
+        throw new Error('Event details required');
+      }
+      html = registrationReceivedEmail(
+        data.name,
+        data.eventTitle,
+        data.eventDate,
+        data.eventLocation ?? '',
+        data.eventUrl,
+        !!data.requiresApproval,
+        data.customBodyHtml
+      );
+      subject = data.customSubject || `Registration received: ${data.eventTitle}`;
+      break;
+    case 'registrationRejected':
+      if (!data.eventTitle || !data.eventUrl) {
+        throw new Error('Event details required');
+      }
+      html = registrationRejectedEmail(
+        data.name,
+        data.eventTitle,
+        data.eventDate ?? '',
+        data.eventUrl,
+        data.customBodyHtml
+      );
+      subject = data.customSubject || `Update on your registration for ${data.eventTitle}`;
+      break;
+    case 'eventDayCheck':
+      if (!data.eventTitle || !data.eventDate || !data.confirmUrl || !data.declineUrl) {
+        throw new Error('Event day check details required');
+      }
+      html = eventDayAttendanceCheckEmail(
+        data.name,
+        data.eventTitle,
+        data.eventDate,
+        data.eventLocation ?? '',
+        data.confirmUrl,
+        data.declineUrl,
+        data.customBodyHtml
+      );
+      subject = data.customSubject || `Are you attending ${data.eventTitle} today?`;
+      break;
+    case 'hostAttendanceDeclined':
+      if (!data.eventTitle || !data.attendeeName || !data.attendeesUrl) {
+        throw new Error('Host attendance declined details required');
+      }
+      html = hostAttendanceDeclinedEmail(
+        data.name,
+        data.attendeeName,
+        data.eventTitle,
+        data.attendeesUrl,
+        !!data.waitlistPromoted
+      );
+      subject = `Spot opened: ${data.attendeeName} cannot attend ${data.eventTitle}`;
+      break;
     case 'newRegistration':
       if (!data.eventTitle || !data.attendeeName || !data.attendeesUrl) {
         throw new Error('Event, attendee and attendees-url details required');

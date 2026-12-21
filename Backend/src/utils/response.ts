@@ -28,13 +28,15 @@ export const sendPaginated = <T>(
   data: T[],
   pagination: PaginationMeta,
   message = 'Success',
-  statusCode: number = StatusCodes.OK
+  statusCode: number = StatusCodes.OK,
+  extra?: Record<string, unknown>
 ): Response => {
   return res.status(statusCode).json({
     success: true,
     message,
     data,
     pagination,
+    ...(extra ?? {}),
   });
 };
 

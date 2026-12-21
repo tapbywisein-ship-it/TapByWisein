@@ -39,6 +39,51 @@ export const escapeHtml = (s: string | null | undefined): string => {
 export const plainTextToEmailHtml = (text: string): string =>
   `<p>${escapeHtml(text).replace(/\r?\n/g, '<br>')}</p>`;
 
+export interface EventTemplateVars {
+  attendeeName: string;
+  eventTitle: string;
+  eventDate: string;
+  eventLocation: string;
+  organizerName: string;
+  eventUrl: string;
+}
+
+const replaceTemplateVars = (input: string, vars: EventTemplateVars, escapeValues: boolean): string => {
+  const val = (s: string) => (escapeValues ? escapeHtml(s) : s);
+  return input
+    .replace(/\{\{\s*attendeeName\s*\}\}/gi, () => val(vars.attendeeName))
+    .replace(/\{\{\s*eventTitle\s*\}\}/gi, () => val(vars.eventTitle))
+    .replace(/\{\{\s*eventDate\s*\}\}/gi, () => val(vars.eventDate))
+    .replace(/\{\{\s*eventLocation\s*\}\}/gi, () => val(vars.eventLocation))
+    .replace(/\{\{\s*organizerName\s*\}\}/gi, () => val(vars.organizerName))
+    .replace(/\{\{\s*eventUrl\s*\}\}/gi, () => val(vars.eventUrl));
+};
+
+/**
+ * Safely renders an organizer/AI-edited plain-text email template into email HTML,
+ * escaping all raw HTML before interpolating placeholders.
+ */
+export const renderCustomEventTemplateBody = (
+  templateBody: string,
+  vars: EventTemplateVars
+): string => {
+  const paragraphs = templateBody
+    .trim()
+    .split(/\r?\n\s*\r?\n/)
+    .filter((p) => p.trim().length > 0);
+  const renderedParagraphs = paragraphs.map((para) => {
+    const escaped = escapeHtml(para.trim()).replace(/\r?\n/g, '<br>');
+    const interpolated = replaceTemplateVars(escaped, vars, true);
+    return `<p>${interpolated}</p>`;
+  });
+  return renderedParagraphs.join('\n');
+};
+
+export const renderCustomEventTemplateSubject = (
+  templateSubject: string,
+  vars: EventTemplateVars
+): string => replaceTemplateVars(templateSubject, vars, false).replace(/[\r\n]+/g, ' ').trim();
+
 const baseTemplate = (content: string): string => `
 <!DOCTYPE html>
 <html lang="en">
@@ -185,11 +230,16 @@ export const eventRegistrationConfirmationEmail = (
   eventUrl: string,
   hasQr: boolean = false,
   ticketTierName?: string | null,
-  ticketBenefits?: string[]
+  ticketBenefits?: string[],
+  customBodyHtml?: string
 ): string =>
   baseTemplate(`
-    <h2>You're in: ${escapeHtml(eventTitle)}</h2>
-    <p>Hi ${escapeHtml(name)}, your registration is confirmed.</p>
+    ${
+      customBodyHtml
+        ? customBodyHtml
+        : `<h2>You're in: ${escapeHtml(eventTitle)}</h2>
+    <p>Hi ${escapeHtml(name)}, your registration is confirmed.</p>`
+    }
     <div class="code-box" style="text-align:left; padding: 20px;">
       <p style="margin:0 0 8px;"><strong>Event:</strong> ${escapeHtml(eventTitle)}</p>
       <p style="margin:0 0 8px;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
@@ -208,6 +258,122 @@ export const eventRegistrationConfirmationEmail = (
         : ''
     }
     <a href="${eventUrl}" class="button">View Event Details</a>
+  `);
+
+export const registrationReceivedEmail = (
+  name: string,
+  eventTitle: string,
+  eventDate: string,
+  eventLocation: string,
+  eventUrl: string,
+  requiresApproval: boolean,
+  customBodyHtml?: string
+): string =>
+  baseTemplate(`
+    ${
+      customBodyHtml
+        ? customBodyHtml
+        : `<h2>Registration received: ${escapeHtml(eventTitle)}</h2>
+    <p>Hi ${escapeHtml(name)}, thank you for registering for <strong>${escapeHtml(eventTitle)}</strong>. ${
+      requiresApproval
+        ? 'The host is reviewing your request and you will receive another email once approved.'
+        : 'Your registration has been received.'
+    }</p>`
+    }
+    <div class="code-box" style="text-align:left; padding: 20px;">
+      <p style="margin:0 0 8px;"><strong>Event:</strong> ${escapeHtml(eventTitle)}</p>
+      <p style="margin:0 0 8px;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
+      ${eventLocation ? `<p style="margin:0;"><strong>Location:</strong> ${escapeHtml(eventLocation)}</p>` : ''}
+    </div>
+    <a href="${eventUrl}" class="button">View Event Details</a>
+  `);
+
+export const registrationRejectedEmail = (
+  name: string,
+  eventTitle: string,
+  eventDate: string,
+  eventUrl: string,
+  customBodyHtml?: string
+): string =>
+  baseTemplate(`
+    ${
+      customBodyHtml
+        ? customBodyHtml
+        : `<h2>Registration update for ${escapeHtml(eventTitle)}</h2>
+    <p>Hi ${escapeHtml(name)}, thank you for applying to attend <strong>${escapeHtml(eventTitle)}</strong> (${escapeHtml(eventDate)}).</p>
+    <p>Unfortunately, the host is unable to approve your registration this time. We appreciate your interest and hope to see you at future events.</p>`
+    }
+    <a href="${eventUrl}" class="button">View Event</a>
+  `);
+
+export const eventTimedReminderEmail = (
+  name: string,
+  eventTitle: string,
+  eventDate: string,
+  eventLocation: string,
+  eventUrl: string,
+  timeframeLabel: string,
+  customBodyHtml?: string
+): string =>
+  baseTemplate(`
+    ${
+      customBodyHtml
+        ? customBodyHtml
+        : `<h2>Reminder: ${escapeHtml(eventTitle)} is ${escapeHtml(timeframeLabel)}</h2>
+    <p>Hi ${escapeHtml(name)}, here is a reminder that <strong>${escapeHtml(eventTitle)}</strong> starts ${escapeHtml(timeframeLabel)}.</p>`
+    }
+    <div class="code-box" style="text-align:left; padding: 20px;">
+      <p style="margin:0 0 8px;"><strong>Event:</strong> ${escapeHtml(eventTitle)}</p>
+      <p style="margin:0 0 8px;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
+      ${eventLocation ? `<p style="margin:0;"><strong>Location:</strong> ${escapeHtml(eventLocation)}</p>` : ''}
+    </div>
+    <a href="${eventUrl}" class="button">View Event Details</a>
+  `);
+
+export const eventDayAttendanceCheckEmail = (
+  name: string,
+  eventTitle: string,
+  eventDate: string,
+  eventLocation: string,
+  confirmUrl: string,
+  declineUrl: string,
+  customBodyHtml?: string
+): string =>
+  baseTemplate(`
+    ${
+      customBodyHtml
+        ? customBodyHtml
+        : `<h2>Today's the day: Are you attending ${escapeHtml(eventTitle)}?</h2>
+    <p>Hi ${escapeHtml(name)}, <strong>${escapeHtml(eventTitle)}</strong> is happening today! Please confirm whether you'll be joining us so the host can manage capacity.</p>`
+    }
+    <div class="code-box" style="text-align:left; padding: 20px;">
+      <p style="margin:0 0 8px;"><strong>Event:</strong> ${escapeHtml(eventTitle)}</p>
+      <p style="margin:0 0 8px;"><strong>Date:</strong> ${escapeHtml(eventDate)}</p>
+      ${eventLocation ? `<p style="margin:0;"><strong>Location:</strong> ${escapeHtml(eventLocation)}</p>` : ''}
+    </div>
+    <div style="margin: 24px 0;">
+      <a href="${confirmUrl}" class="button" style="background:#10b981;color:#ffffff !important;margin-right:10px;">Yes, I'm Attending</a>
+      <a href="${declineUrl}" class="button" style="background:#eef1f6;color:#0A0E2E !important;border:1px solid #d0d7e6;">No, Can't Make It</a>
+    </div>
+    <p style="font-size:12px;color:#8a93a6;">If you select "No, Can't Make It", your spot will be released and the host will be notified so another guest can attend.</p>
+  `);
+
+export const hostAttendanceDeclinedEmail = (
+  organizerName: string,
+  attendeeName: string,
+  eventTitle: string,
+  attendeesUrl: string,
+  waitlistPromoted: boolean
+): string =>
+  baseTemplate(`
+    <h2>Attendance update for ${escapeHtml(eventTitle)}</h2>
+    <p>Hi ${escapeHtml(organizerName)}, <strong>${escapeHtml(attendeeName)}</strong> responded to the event-day attendance check and confirmed they will <strong>not be attending</strong> <strong>${escapeHtml(eventTitle)}</strong> today.</p>
+    <p>${
+      waitlistPromoted
+        ? 'Their registration was cancelled and the next guest on your waitlist has been automatically promoted.'
+        : 'Their registration was cancelled so the spot is now available for other guests.'
+    }</p>
+    <a href="${attendeesUrl}" class="button">Manage Guests</a>
   `);
 
 /** Organizer-facing: fires whenever someone confirms a registration for their event. */
@@ -367,4 +533,11 @@ export default {
   waitlistPromotedEmail,
   eventBlastEmail,
   refundConfirmationEmail,
+  registrationReceivedEmail,
+  registrationRejectedEmail,
+  eventTimedReminderEmail,
+  eventDayAttendanceCheckEmail,
+  hostAttendanceDeclinedEmail,
+  renderCustomEventTemplateBody,
+  renderCustomEventTemplateSubject,
 };

@@ -11,7 +11,9 @@ import type {
   CreateAgendaItemDto,
   CreateQuestionDto,
   UpdateQuestionDto,
+  GenerateEmailTemplatesDto,
 } from './organizer.validation';
+import { generateEventEmailTemplates } from '@utils/aiEmail';
 
 export class OrganizerController {
   async getDashboardStats(req: Request, res: Response): Promise<void> {
@@ -130,11 +132,12 @@ export class OrganizerController {
   async getEventGuests(req: Request, res: Response): Promise<void> {
     const organizerId = req.user!.userId;
     const { id } = req.params as Record<string, string>;
-    const { page, limit, search, status } = req.query as {
+    const { page, limit, search, status, sortBy } = req.query as {
       page?: string;
       limit?: string;
       search?: string;
       status?: string;
+      sortBy?: string;
     };
     const result = await organizerService.getEventGuests(
       id,
@@ -142,9 +145,12 @@ export class OrganizerController {
       page ? Number(page) : undefined,
       limit ? Number(limit) : undefined,
       search,
-      status
+      status,
+      sortBy
     );
-    sendPaginated(res, result.guests, result.pagination, 'Guests retrieved');
+    sendPaginated(res, result.guests, result.pagination, 'Guests retrieved', undefined, {
+      summary: result.summary,
+    });
   }
 
   async getNetworkingAnalytics(req: Request, res: Response): Promise<void> {
@@ -444,6 +450,12 @@ export class OrganizerController {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="attendees-${id}.csv"`);
     res.status(200).send(csv);
+  }
+
+  async generateEmailTemplates(req: Request, res: Response): Promise<void> {
+    const dto = req.body as GenerateEmailTemplatesDto;
+    const result = await generateEventEmailTemplates(dto);
+    sendSuccess(res, result, 'Email templates generated');
   }
 }
 
