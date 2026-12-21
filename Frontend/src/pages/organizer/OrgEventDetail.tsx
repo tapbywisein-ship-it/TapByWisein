@@ -15,6 +15,7 @@ import { useEventGuests, usePublishEvent, useUpdateEvent } from '@/hooks/useOrga
 import { useEventContext } from '@/components/OrganizerEventLayout';
 import { eventsService } from '@/services/events.service';
 import { apiUpload } from '@/services/api';
+import { getTheme } from '@/lib/eventThemes';
 import { motion } from 'framer-motion';
 import {
   Calendar, MapPin, Video, Users, CheckCircle2,

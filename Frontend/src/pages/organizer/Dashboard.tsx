@@ -39,11 +39,11 @@ const OrganizerDashboard = () => {
   const user = useAppStore((s) => s.user);
   const displayName = user?.name || user?.username || user?.email?.split('@')[0] || 'Organizer';
   const { data: stats, isLoading: statsLoading, isError } = useOrgDashboard();
-  const { data: eventsData, isLoading: eventsLoading } = useMyOrgEvents(1, 5);
+  const { data: eventsData, isLoading: eventsLoading } = useMyOrgEvents(1, 4);
   const { data: profileData, isLoading: profileLoading } = useMyProfile();
 
   const isLoading = statsLoading || eventsLoading || profileLoading;
-  const events = eventsData?.events ?? stats?.recentEvents ?? [];
+  const events = (eventsData?.events ?? stats?.recentEvents ?? []).slice(0, 4);
   const trend = stats?.registrationTrend ?? [];
   const profile = profileData?.profile;
 
@@ -255,11 +255,20 @@ const OrganizerDashboard = () => {
                 </Button>
               </div>
             ) : (
-              <div className="divide-y divide-border/60">
-                {events.map((event) => (
-                  <OrganizerEventRow key={event.id} event={event} />
-                ))}
-              </div>
+              <>
+                <div className="divide-y divide-border/60">
+                  {events.map((event) => (
+                    <OrganizerEventRow key={event.id} event={event} />
+                  ))}
+                </div>
+                <div className="mt-3 sm:mt-4 pt-3 border-t border-border/60 flex justify-center">
+                  <Button asChild variant="outline" size="sm" className="h-8 px-4 text-xs rounded-lg font-medium">
+                    <Link to="/organizer/events">
+                      View All Events <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </>
             )}
           </Surface>
         </motion.div>
