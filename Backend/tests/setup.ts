@@ -25,18 +25,25 @@ process.env.SUPABASE_ANON_KEY = 'test-anon-key';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
 
 // Mock email service to prevent actual emails in tests
-jest.mock('../src/utils/email', () => ({
-  sendEmail: jest.fn().mockResolvedValue(undefined),
-  welcomeEmail: jest.fn().mockReturnValue('<p>Welcome</p>'),
-  verificationEmail: jest.fn().mockReturnValue('<p>Verify</p>'),
-  passwordResetEmail: jest.fn().mockReturnValue('<p>Reset</p>'),
-  connectionRequestEmail: jest.fn().mockReturnValue('<p>Connection</p>'),
-  founderCardApprovedEmail: jest.fn().mockReturnValue('<p>Approved</p>'),
-  eventReminderEmail: jest.fn().mockReturnValue('<p>Reminder</p>'),
-  default: {
+jest.mock('../src/utils/email', () => {
+  const actual = jest.requireActual<typeof import('../src/utils/email')>('../src/utils/email');
+  return {
+    ...actual,
     sendEmail: jest.fn().mockResolvedValue(undefined),
-  },
-}));
+    sendEmailWithAttachments: jest.fn().mockResolvedValue(undefined),
+    welcomeEmail: jest.fn().mockReturnValue('<p>Welcome</p>'),
+    verificationEmail: jest.fn().mockReturnValue('<p>Verify</p>'),
+    passwordResetEmail: jest.fn().mockReturnValue('<p>Reset</p>'),
+    connectionRequestEmail: jest.fn().mockReturnValue('<p>Connection</p>'),
+    founderCardApprovedEmail: jest.fn().mockReturnValue('<p>Approved</p>'),
+    eventReminderEmail: jest.fn().mockReturnValue('<p>Reminder</p>'),
+    default: {
+      ...actual.default,
+      sendEmail: jest.fn().mockResolvedValue(undefined),
+      sendEmailWithAttachments: jest.fn().mockResolvedValue(undefined),
+    },
+  };
+});
 
 // Mock Redis
 jest.mock('../src/config/redis', () => {

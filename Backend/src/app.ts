@@ -1,5 +1,6 @@
 import 'express-async-errors';
 import express, { Request, Response, NextFunction } from 'express';
+import crypto from 'crypto';
 import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
@@ -38,6 +39,7 @@ import searchRoutes from '@modules/search/search.routes';
 import communitiesRoutes from '@modules/communities/communities.routes';
 import ambassadorsRoutes from '@modules/ambassadors/ambassadors.routes';
 import { ogImageRouter, ogHtmlRouter } from '@modules/og/og.routes';
+import { processScheduledEventNotifications } from '@jobs/scheduler';
 
 const app = express();
 
@@ -179,6 +181,30 @@ app.use(`${API_BASE}/ambassadors`, ambassadorsRoutes);
 app.use(`${API_BASE}/og`, ogImageRouter);
 // Crawler-facing HTML endpoints sit at the root so unfurlers see clean URLs.
 app.use('/og', ogHtmlRouter);
+
+// Optional secured endpoint for external cron callers (e.g. cron-job.org / GitHub Actions)
+// to wake Render and trigger scheduled event reminders & attendance checks.
+app.post(`${API_BASE}/internal/run-notifications`, async (req: Request, res: Response) => {
+  if (!env.CRON_SECRET) {
+    res.status(StatusCodes.SERVICE_UNAVAILABLE).json({
+      success: false,
+      message: 'CRON_SECRET is not configured',
+    });
+    return;
+  }
+  const provided = String(req.headers['x-cron-secret'] ?? '');
+  const expectedBuf = Buffer.from(env.CRON_SECRET);
+  const providedBuf = Buffer.from(provided);
+  if (
+    expectedBuf.length !== providedBuf.length ||
+    !crypto.timingSafeEqual(expectedBuf, providedBuf)
+  ) {
+    res.status(StatusCodes.UNAUTHORIZED).json({ success: false, message: 'Unauthorized' });
+    return;
+  }
+  await processScheduledEventNotifications();
+  res.json({ success: true, message: 'Scheduled notifications processed' });
+});
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────────
 app.use(notFoundHandler);

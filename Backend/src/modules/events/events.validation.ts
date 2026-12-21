@@ -31,6 +31,24 @@ const eventSpeakerInputSchema = z.object({
   position: z.coerce.number().int().min(0).optional(),
 });
 
+const emailTemplateItemSchema = z.object({
+  subject: z.string().trim().min(1, 'Subject is required').max(200),
+  body: z.string().trim().min(1, 'Email body is required').max(4000),
+  enabled: z.boolean().optional().default(true),
+});
+
+const eventEmailTemplatesSchema = z
+  .object({
+    registrationSuccessful: emailTemplateItemSchema.optional(),
+    registrationApproved: emailTemplateItemSchema.optional(),
+    registrationRejected: emailTemplateItemSchema.optional(),
+    reminder3Days: emailTemplateItemSchema.optional(),
+    reminder1Day: emailTemplateItemSchema.optional(),
+    reminder12Hours: emailTemplateItemSchema.optional(),
+    eventDayCheck: emailTemplateItemSchema.optional(),
+  })
+  .strict();
+
 export const createEventSchema = z
   .object({
     title: z.string().min(3, 'Title must be at least 3 characters').max(200).trim(),
@@ -61,6 +79,7 @@ export const createEventSchema = z
     organizerCompany: z.string().trim().max(200).optional().nullable(),
     questions: z.array(eventQuestionInputSchema).max(30).optional(),
     speakers: z.array(eventSpeakerInputSchema).max(30).optional(),
+    emailTemplates: eventEmailTemplatesSchema.nullable().optional(),
     ticketTypes: z
       .array(
         z.object({
@@ -104,6 +123,7 @@ export const updateEventSchema = z.object({
   organizerCompany: z.string().trim().max(200).optional().nullable(),
   questions: z.array(eventQuestionInputSchema).max(30).optional(),
   speakers: z.array(eventSpeakerInputSchema).max(30).optional(),
+  emailTemplates: eventEmailTemplatesSchema.nullable().optional(),
   ticketTypes: z
     .array(
       z.object({
@@ -159,7 +179,12 @@ export const rsvpGuestSchema = z.object({
     .optional(),
 });
 
+export const attendanceCheckResponseSchema = z.object({
+  response: z.enum(['attending', 'not_attending']),
+});
+
 export type CreateEventDto = z.infer<typeof createEventSchema>;
 export type UpdateEventDto = z.infer<typeof updateEventSchema>;
 export type SearchEventsDto = z.infer<typeof searchEventsSchema>;
 export type RsvpGuestDto = z.infer<typeof rsvpGuestSchema>;
+export type AttendanceCheckResponseDto = z.infer<typeof attendanceCheckResponseSchema>;

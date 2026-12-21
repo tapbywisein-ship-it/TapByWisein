@@ -393,6 +393,7 @@ model Event {
   checkInTokenExpiresAt DateTime?
   recapSentAt           DateTime?
   registrationDeadline  DateTime?
+  emailTemplates        Json?
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
   deletedAt             DateTime?
@@ -663,6 +664,13 @@ model EventRegistration {
   /// Ambassador whose referral link (?ref=<code>) this booking came through,
   /// if any. Set once at creation and never overwritten.
   referredByAmbassadorId String?
+  reminder3dSentAt       DateTime?
+  reminder1dSentAt       DateTime?
+  reminder12hSentAt      DateTime?
+  dayCheckSentAt         DateTime?
+  attendanceToken        String?            @unique
+  attendanceConfirmed    Boolean?
+  attendanceRespondedAt  DateTime?
   registeredAt           DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
 

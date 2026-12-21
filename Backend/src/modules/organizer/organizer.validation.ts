@@ -85,8 +85,34 @@ export const setEventRoleSchema = z.object({
   role: z.enum(['ATTENDEE', 'VIP', 'SPEAKER', 'STAFF', 'SPONSOR']),
 });
 
+export const generateEmailTemplatesSchema = z.object({
+  title: z.string().trim().min(1, 'Event title is required').max(200),
+  description: z.string().max(10000).optional(),
+  startDate: z.string().max(100).optional(),
+  endDate: z.string().max(100).optional(),
+  timezone: z.string().max(100).optional(),
+  location: z.string().max(500).optional(),
+  organizerName: z.string().max(200).optional(),
+  organizerCompany: z.string().max(200).optional(),
+  requiresApproval: z.boolean().optional(),
+  tone: z.enum(['friendly', 'professional', 'energetic']).optional().default('friendly'),
+  templateKey: z
+    .enum([
+      'registrationSuccessful',
+      'registrationApproved',
+      'registrationRejected',
+      'reminder3Days',
+      'reminder1Day',
+      'reminder12Hours',
+      'eventDayCheck',
+    ])
+    .optional(),
+  variant: z.coerce.number().int().min(0).max(1000).optional(),
+});
+
 export type AddCoorganizerDto = z.infer<typeof addCoorganizerSchema>;
 export type CreateSpeakerDto = z.infer<typeof createSpeakerSchema>;
 export type CreateAgendaItemDto = z.infer<typeof createAgendaItemSchema>;
 export type CreateQuestionDto = z.infer<typeof createQuestionSchema>;
 export type UpdateQuestionDto = z.infer<typeof updateQuestionSchema>;
+export type GenerateEmailTemplatesDto = z.infer<typeof generateEmailTemplatesSchema>;

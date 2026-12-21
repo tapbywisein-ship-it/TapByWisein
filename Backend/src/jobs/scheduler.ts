@@ -1,11 +1,223 @@
 import cron from 'node-cron';
+import crypto from 'crypto';
 import prisma from '@config/database';
 import redis from '@config/redis';
 import { REDIS_KEYS, TOKEN_TTL } from '@config/constants';
 import { env } from '@config/env';
-import { sendEmail, eventReminderEmail, eventRecapEmail } from '@utils/email';
+import { sendEmail, eventRecapEmail } from '@utils/email';
+import { addEmailJob } from '@jobs/email.queue';
+import { resolveEventEmailContent } from '@utils/eventEmailTemplates';
 import notificationsService from '@modules/notifications/notifications.service';
 import logger from '@utils/logger';
+
+function getLocalDateParts(date: Date, timeZone?: string | null): { dateKey: string; hour: number } {
+  const tz = timeZone || 'Asia/Kolkata';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return {
+      dateKey: `${get('year')}-${get('month')}-${get('day')}`,
+      hour: Number.parseInt(get('hour'), 10) || 0,
+    };
+  } catch {
+    return {
+      dateKey: date.toISOString().slice(0, 10),
+      hour: date.getUTCHours(),
+    };
+  }
+}
+
+type ReminderWindowConfig = {
+  templateKey: 'reminder3Days' | 'reminder1Day' | 'reminder12Hours';
+  sentField: 'reminder3dSentAt' | 'reminder1dSentAt' | 'reminder12hSentAt';
+  minHoursAhead: number;
+  maxHoursAhead: number;
+  timeframeLabel: string;
+};
+
+const REMINDER_WINDOWS: ReminderWindowConfig[] = [
+  {
+    templateKey: 'reminder3Days',
+    sentField: 'reminder3dSentAt',
+    minHoursAhead: 48,
+    maxHoursAhead: 73,
+    timeframeLabel: 'in 3 days',
+  },
+  {
+    templateKey: 'reminder1Day',
+    sentField: 'reminder1dSentAt',
+    minHoursAhead: 13,
+    maxHoursAhead: 25,
+    timeframeLabel: 'tomorrow',
+  },
+  {
+    templateKey: 'reminder12Hours',
+    sentField: 'reminder12hSentAt',
+    minHoursAhead: 0,
+    maxHoursAhead: 13,
+    timeframeLabel: 'in 12 hours',
+  },
+];
+
+export async function processScheduledEventNotifications(now: Date = new Date()): Promise<void> {
+  // 1. Timed reminders: 3 days, 1 day, and 12 hours before startDate
+  for (const win of REMINDER_WINDOWS) {
+    const windowStart = new Date(now.getTime() + win.minHoursAhead * 3600_000);
+    const windowEnd = new Date(now.getTime() + win.maxHoursAhead * 3600_000);
+
+    const events = await prisma.event.findMany({
+      where: {
+        status: 'PUBLISHED',
+        deletedAt: null,
+        startDate: {
+          gt: windowStart,
+          lte: windowEnd,
+        },
+      },
+      include: {
+        organizer: {
+          select: {
+            id: true,
+            profile: { select: { firstName: true, lastName: true, company: true } },
+          },
+        },
+        registrations: {
+          where: {
+            status: 'REGISTERED',
+            [win.sentField]: null,
+          },
+          include: {
+            user: {
+              include: { profile: true },
+            },
+          },
+        },
+      },
+    });
+
+    for (const event of events) {
+      for (const registration of event.registrations) {
+        // Atomic claim so concurrent worker replicas never double-send.
+        const claimed = await prisma.eventRegistration.updateMany({
+          where: { id: registration.id, [win.sentField]: null },
+          data: { [win.sentField]: now },
+        });
+        if (claimed.count === 0) continue;
+
+        const name = registration.user.profile?.firstName?.trim() || registration.user.email;
+        const resolved = resolveEventEmailContent(event, name, win.templateKey);
+        if (!resolved.enabled) continue;
+
+        addEmailJob('eventReminder', {
+          to: registration.user.email,
+          name,
+          eventTitle: event.title,
+          eventDate: resolved.eventDate,
+          eventLocation: resolved.eventLocation,
+          eventUrl: resolved.eventUrl,
+          timeframeLabel: win.timeframeLabel,
+          customSubject: resolved.customSubject,
+          customBodyHtml: resolved.customBodyHtml,
+        }).catch((err: Error) =>
+          logger.error('Scheduler: Failed to send event reminder', {
+            templateKey: win.templateKey,
+            registrationId: registration.id,
+            error: err.message,
+          })
+        );
+      }
+    }
+  }
+
+  // 2. Event-Day Attendance Check (sent once on the event's local calendar day)
+  const dayWindowStart = new Date(now.getTime() - 18 * 3600_000);
+  const dayWindowEnd = new Date(now.getTime() + 24 * 3600_000);
+  const dayEvents = await prisma.event.findMany({
+    where: {
+      status: 'PUBLISHED',
+      deletedAt: null,
+      endDate: { gt: now },
+      startDate: {
+        gte: dayWindowStart,
+        lte: dayWindowEnd,
+      },
+    },
+    include: {
+      organizer: {
+        select: {
+          id: true,
+          profile: { select: { firstName: true, lastName: true, company: true } },
+        },
+      },
+      registrations: {
+        where: {
+          status: 'REGISTERED',
+          checkedIn: false,
+          dayCheckSentAt: null,
+        },
+        include: {
+          user: {
+            include: { profile: true },
+          },
+        },
+      },
+    },
+  });
+
+  for (const event of dayEvents) {
+    const nowLocal = getLocalDateParts(now, event.timezone);
+    const startLocal = getLocalDateParts(new Date(event.startDate), event.timezone);
+    const isEventDay = nowLocal.dateKey === startLocal.dateKey;
+    const msUntilStart = new Date(event.startDate).getTime() - now.getTime();
+    if (!isEventDay || (nowLocal.hour < 7 && msUntilStart > 8 * 3600_000)) {
+      continue;
+    }
+
+    for (const registration of event.registrations) {
+      const token = registration.attendanceToken || crypto.randomBytes(24).toString('hex');
+      const claimed = await prisma.eventRegistration.updateMany({
+        where: { id: registration.id, dayCheckSentAt: null },
+        data: {
+          dayCheckSentAt: now,
+          attendanceToken: token,
+        },
+      });
+      if (claimed.count === 0) continue;
+
+      const name = registration.user.profile?.firstName?.trim() || registration.user.email;
+      const resolved = resolveEventEmailContent(event, name, 'eventDayCheck');
+      if (!resolved.enabled) continue;
+
+      const confirmUrl = `${env.FRONTEND_URL}/attendance-check/${token}?response=attending`;
+      const declineUrl = `${env.FRONTEND_URL}/attendance-check/${token}?response=not_attending`;
+
+      addEmailJob('eventDayCheck', {
+        to: registration.user.email,
+        name,
+        eventTitle: event.title,
+        eventDate: resolved.eventDate,
+        eventLocation: resolved.eventLocation,
+        eventUrl: resolved.eventUrl,
+        confirmUrl,
+        declineUrl,
+        customSubject: resolved.customSubject,
+        customBodyHtml: resolved.customBodyHtml,
+      }).catch((err: Error) =>
+        logger.error('Scheduler: Failed to send event-day attendance check', {
+          registrationId: registration.id,
+          error: err.message,
+        })
+      );
+    }
+  }
+}
 
 export const initScheduler = (): void => {
   // Clean expired tokens from Redis - every day at midnight
@@ -22,79 +234,23 @@ export const initScheduler = (): void => {
     }
   });
 
-  // Send event reminders - every hour
+  // Send automated event reminders (3d, 1d, 12h) and event-day attendance checks - every hour
   cron.schedule('0 * * * *', async () => {
-    logger.info('Scheduler: Checking for event reminders...');
+    logger.info('Scheduler: Checking for event reminders and event-day checks...');
     try {
-      const tomorrow = new Date();
-      tomorrow.setHours(tomorrow.getHours() + 24);
-
-      const inTwentyFiveHours = new Date();
-      inTwentyFiveHours.setHours(inTwentyFiveHours.getHours() + 25);
-
-      const upcomingEvents = await prisma.event.findMany({
-        where: {
-          status: 'PUBLISHED',
-          deletedAt: null,
-          startDate: {
-            gte: tomorrow,
-            lte: inTwentyFiveHours,
-          },
-        },
-        include: {
-          registrations: {
-            where: { status: { in: ['REGISTERED', 'WAITLISTED'] } },
-            include: {
-              user: {
-                include: { profile: true },
-              },
-            },
-          },
-        },
-      });
-
-      for (const event of upcomingEvents) {
-        for (const registration of event.registrations) {
-          const user = registration.user;
-          const name = user.profile
-            ? `${user.profile.firstName} ${user.profile.lastName}`
-            : user.email;
-
-          const location =
-            event.locationType === 'VIRTUAL'
-              ? (event.meetingUrl ?? 'Online')
-              : `${event.address ?? ''}, ${event.city ?? ''}, ${event.country ?? ''}`.trim();
-
-          await sendEmail(
-            user.email,
-            `Reminder: ${event.title} is tomorrow!`,
-            eventReminderEmail(
-              name,
-              event.title,
-              event.startDate.toLocaleDateString('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-              location,
-              `${process.env.FRONTEND_URL}/events/${event.id}`
-            )
-          ).catch((err: Error) =>
-            logger.error('Scheduler: Failed to send event reminder', { error: err.message })
-          );
-        }
-      }
-
-      if (upcomingEvents.length > 0) {
-        logger.info(`Scheduler: Sent reminders for ${upcomingEvents.length} events`);
-      }
+      await processScheduledEventNotifications();
     } catch (error) {
-      logger.error('Scheduler: Error sending event reminders', { error });
+      logger.error('Scheduler: Error sending event notifications', { error });
     }
   });
+
+  // Catch up any missed reminders shortly after server startup (useful on free-tier cold wakes).
+  const startupTimer = setTimeout(() => {
+    processScheduledEventNotifications().catch((error) =>
+      logger.error('Scheduler: Startup catch-up notification check failed', { error })
+    );
+  }, 15_000);
+  startupTimer.unref?.();
 
   // Weekly leaderboard recalculation - every Sunday at 2am
   cron.schedule('0 2 * * 0', async () => {
