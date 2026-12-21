@@ -1368,7 +1368,7 @@ const CreateEventPage = () => {
 
               {/* Location — expandable card */}
               <div
-                className="p-4 rounded-[14px] premium-glass-card"
+                className={`p-4 rounded-[14px] premium-glass-card relative ${locationExpanded ? 'z-20' : ''}`}
               >
                 <button
                   type="button"
