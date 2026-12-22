@@ -25,10 +25,18 @@ import { apiUpload } from '@/services/api';
 import { profileService } from '@/services/profile.service';
 import { useAppStore } from '@/store/appStore';
 import { BIO_MIN_LENGTH_EXCLUSIVE } from '@/lib/profileCompletion';
+import { CANONICAL_SKILLS, resolveValidSkill } from '@/constants/skills';
 
-const SKILL_SUGGESTIONS = [
+const SKILL_SUGGESTIONS: string[] = [
   'Engineering', 'Product', 'Design', 'Marketing', 'Sales', 'Fundraising',
-  'Growth', 'Operations', 'Data', 'AI/ML', 'Hardware', 'Community',
+  'Growth', 'Operations', 'Data Analytics', 'AI/ML', 'Hardware', 'Community',
+  ...CANONICAL_SKILLS.filter(
+    (s) =>
+      ![
+        'Engineering', 'Product', 'Design', 'Marketing', 'Sales', 'Fundraising',
+        'Growth', 'Operations', 'Data Analytics', 'AI/ML', 'Hardware', 'Community',
+      ].includes(s),
+  ),
 ];
 const INTEREST_SUGGESTIONS = [
   'AI', 'Climate', 'FinTech', 'HealthTech', 'DevTools', 'Open source',
@@ -247,7 +255,9 @@ export const OnboardingWizard = ({ open, onOpenChange }: OnboardingWizardProps) 
             value={skills}
             onChange={setSkills}
             suggestions={SKILL_SUGGESTIONS}
-            placeholder="e.g. Engineering, Fundraising"
+            validateTag={resolveValidSkill}
+            invalidTagMessage="Please choose a recognized skill or pick from the suggestions (names or non-skill words aren't accepted)."
+            placeholder="e.g. Python, SQL, Product Management"
           />
         )}
 
