@@ -310,6 +310,7 @@ export class RazorpayRouteService {
       select: {
         razorpayAccountId: true,
         razorpayAccountStatus: true,
+        payoutUpiId: true,
         payoutAccountName: true,
         payoutBankName: true,
         payoutAccountNumber: true,

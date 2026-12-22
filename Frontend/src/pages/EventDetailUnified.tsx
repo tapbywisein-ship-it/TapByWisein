@@ -32,7 +32,7 @@ import {
   useEvent, useRegisterForEvent, useCancelRegistration, useMyRegistrations, useEventAttendees, useEventQuestions,
 } from '@/hooks/useEvents';
 import { useQueryClient } from '@tanstack/react-query';
-import { injectThemeVars } from '@/lib/eventThemes';
+import { getTheme, injectThemeVars } from '@/lib/eventThemes';
 import { getReferralCode } from '@/lib/referral';
 import { useJsonLd } from '@/lib/useJsonLd';
 import { useSeo } from '@/lib/useSeo';
@@ -424,11 +424,9 @@ const EventDetailUnified = () => {
         ) : (
           <div
             className="aspect-[16/9] w-full rounded-card overflow-hidden border border-border"
-            style={{
-              background:
-                'linear-gradient(135deg, var(--event-accent, hsl(var(--primary))) 0%, hsl(var(--primary)) 100%)',
-            }}
-            aria-hidden
+            style={{ background: getTheme(event.theme).bannerGradient }}
+            role="img"
+            aria-label={`Default cover for ${event.title}`}
           />
         )}
 
@@ -844,6 +842,7 @@ const EventDetailUnified = () => {
               {/* Nothing to add to a calendar once the event is over. */}
               {!isPast && (
                 <AddToCalendar
+                  showLabel={false}
                   className="w-full md:flex-1"
                   event={{
                     title: event.title,

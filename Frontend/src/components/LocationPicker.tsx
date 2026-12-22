@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { MapPin, ExternalLink, Search, X, Loader2 } from 'lucide-react';
 import {
   loadGoogleMaps,
@@ -205,10 +205,8 @@ async function searchOpenStreetMap(term: string, signal: AbortSignal): Promise<L
     nomErr = e;
   }
 
-  // If both providers actually errored (e.g. offline), surface the error instead of pretending 0 hits.
   if (photonErr && nomErr) throw nomErr;
 
-  // For long pasted addresses (house number + local lane + pincode), retry once with simplified query.
   const simplified = simplifyAddressQuery(term);
   if (simplified) {
     try {
@@ -228,68 +226,33 @@ async function searchOpenStreetMap(term: string, signal: AbortSignal): Promise<L
   return [];
 }
 
-async function searchGooglePlaces(term: string): Promise<LocationSuggestion[]> {
-  await loadGoogleMaps();
-  const placesLib = (await (window as any).google.maps.importLibrary('places')) as any;
-  const AutocompleteSuggestion = placesLib?.AutocompleteSuggestion;
-  if (!AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
-    throw new Error('Places AutocompleteSuggestion unavailable');
-  }
-  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({ input: term });
-  return (suggestions ?? [])
-    .filter((s: any) => s?.placePrediction)
-    .map((s: any, idx: number) => {
-      const pred = s.placePrediction;
-      const primary = pred.mainText?.text || pred.text?.text || '';
-      const secondary = pred.secondaryText?.text || '';
-      return {
-        id: pred.placeId || `gp-${idx}-${primary}`,
-        primary,
-        secondary,
-        resolve: async () => {
-          const place = pred.toPlace();
-          await place.fetchFields({
-            fields: ['displayName', 'formattedAddress', 'location', 'addressComponents', 'id'],
-          });
-          const lat = place.location?.lat();
-          const lng = place.location?.lng();
-          if (lat == null || lng == null) return null;
-          const parts = parseGoogleComponents(place.addressComponents ?? []);
-          return {
-            name: place.displayName ?? primary,
-            address: clipAddress(place.formattedAddress ?? ([primary, secondary].filter(Boolean).join(', '))),
-            latitude: lat,
-            longitude: lng,
-            placeId: place.id ?? '',
-            ...parts,
-          };
-        },
-      };
-    });
-}
-
 /**
- * Venue & address search with live map preview.
- * Uses Google Places when a valid key + Places API (New) are available, and
- * automatically falls back to OpenStreetMap (Photon + Nominatim) whenever the
- * key is omitted, restricted, or fails at runtime.
+ * Venue & address search with live map preview and keyboard navigation.
+ * Uses Google Places API (New) and legacy AutocompleteService when configured,
+ * and automatically falls back to OpenStreetMap (Photon + Nominatim) + keyless map
+ * preview whenever the Google key is missing, restricted, or fails at runtime.
  */
 export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const mapObj = useRef<any>(null);
   const markerObj = useRef<any>(null);
+  const placesLibRef = useRef<any>(null);
+  const sessionTokenRef = useRef<any>(null);
+  const legacyServiceRef = useRef<any>(null);
+  const legacyPlacesRef = useRef<any>(null);
+  const newApiFailedRef = useRef<boolean>(false);
   const googleFailedRef = useRef<boolean>(!hasGoogleMapsKey);
 
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [networkError, setNetworkError] = useState('');
   const [useEmbedMap, setUseEmbedMap] = useState<boolean>(!hasGoogleMapsKey);
 
-  // Catch asynchronous Google Maps JS auth errors (e.g. RefererNotAllowed, ApiNotActivated).
   useEffect(() => {
     if (!hasGoogleMapsKey) return;
     return onGoogleAuthFailure(() => {
@@ -309,6 +272,134 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, []);
 
+  const searchGoogleNewAndLegacy = async (term: string): Promise<LocationSuggestion[]> => {
+    await loadGoogleMaps();
+    if (!placesLibRef.current) {
+      placesLibRef.current = (await (window as any).google.maps.importLibrary('places')) as any;
+    }
+    const placesLib = placesLibRef.current;
+
+    // Tier 1: Google Places API (New)
+    if (!newApiFailedRef.current && placesLib?.AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
+      try {
+        if (!sessionTokenRef.current && placesLib.AutocompleteSessionToken) {
+          sessionTokenRef.current = new placesLib.AutocompleteSessionToken();
+        }
+        const { suggestions: raw } = await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: term,
+          ...(sessionTokenRef.current ? { sessionToken: sessionTokenRef.current } : {}),
+        });
+        return (raw ?? [])
+          .filter((s: any) => s?.placePrediction)
+          .map((s: any, idx: number) => {
+            const pred = s.placePrediction;
+            const primary = pred.mainText?.text || pred.text?.text || '';
+            const secondary = pred.secondaryText?.text || '';
+            return {
+              id: pred.placeId || `gp-${idx}-${primary}`,
+              primary,
+              secondary,
+              resolve: async () => {
+                const place = pred.toPlace();
+                await place.fetchFields({
+                  fields: ['displayName', 'formattedAddress', 'location', 'addressComponents', 'id'],
+                });
+                sessionTokenRef.current = null;
+                const lat = place.location?.lat();
+                const lng = place.location?.lng();
+                if (lat == null || lng == null) return null;
+                const parts = parseGoogleComponents(place.addressComponents ?? []);
+                return {
+                  name: place.displayName ?? primary,
+                  address: clipAddress(place.formattedAddress ?? [primary, secondary].filter(Boolean).join(', ')),
+                  latitude: lat,
+                  longitude: lng,
+                  placeId: place.id ?? '',
+                  ...parts,
+                };
+              },
+            };
+          });
+      } catch {
+        newApiFailedRef.current = true;
+      }
+    }
+
+    // Tier 2: Legacy AutocompleteService fallback
+    const g = (window as any).google?.maps?.places;
+    const AutocompleteService = placesLib?.AutocompleteService ?? g?.AutocompleteService;
+    if (!AutocompleteService) {
+      throw new Error('Google Places services unavailable');
+    }
+    if (!legacyServiceRef.current) {
+      legacyServiceRef.current = new AutocompleteService();
+    }
+    return new Promise((resolve, reject) => {
+      legacyServiceRef.current.getPlacePredictions(
+        { input: term },
+        (predictions: any[] | null, status: string) => {
+          if (status === 'ZERO_RESULTS' || (!predictions && status === 'OK')) {
+            resolve([]);
+            return;
+          }
+          if (status !== 'OK' || !predictions) {
+            reject(new Error(`Legacy Places status: ${status}`));
+            return;
+          }
+          resolve(
+            predictions.map((p: any) => {
+              const primary = p.structured_formatting?.main_text ?? p.description ?? '';
+              const secondary = p.structured_formatting?.secondary_text ?? '';
+              return {
+                id: p.place_id,
+                primary,
+                secondary,
+                resolve: () =>
+                  new Promise<PickedLocation | null>((resDetails, rejDetails) => {
+                    const PlacesService = placesLib?.PlacesService ?? g?.PlacesService;
+                    if (!PlacesService) {
+                      rejDetails(new Error('PlacesService unavailable'));
+                      return;
+                    }
+                    if (!legacyPlacesRef.current) {
+                      legacyPlacesRef.current = new PlacesService(document.createElement('div'));
+                    }
+                    legacyPlacesRef.current.getDetails(
+                      {
+                        placeId: p.place_id,
+                        fields: ['name', 'formatted_address', 'geometry', 'address_components', 'place_id'],
+                      },
+                      (place: any, detailStatus: string) => {
+                        if (detailStatus !== 'OK' || !place) {
+                          rejDetails(new Error(`Place details status: ${detailStatus}`));
+                          return;
+                        }
+                        const lat = place.geometry?.location?.lat?.();
+                        const lng = place.geometry?.location?.lng?.();
+                        if (lat == null || lng == null) {
+                          resDetails(null);
+                          return;
+                        }
+                        const parts = parseGoogleComponents(place.address_components ?? []);
+                        resDetails({
+                          name: place.name ?? primary,
+                          address: clipAddress(place.formatted_address ?? [primary, secondary].filter(Boolean).join(', ')),
+                          latitude: lat,
+                          longitude: lng,
+                          placeId: place.place_id ?? p.place_id ?? '',
+                          ...parts,
+                        });
+                      },
+                    );
+                  }),
+              };
+            }),
+          );
+        },
+      );
+    });
+  };
+
   // Debounced live location lookup.
   useEffect(() => {
     const trimmed = query.trim();
@@ -317,6 +408,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
       setHasSearched(false);
       setNetworkError('');
       setLoading(false);
+      setActiveIndex(-1);
       return;
     }
 
@@ -328,9 +420,9 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
         let results: LocationSuggestion[] = [];
         if (hasGoogleMapsKey && !googleFailedRef.current) {
           try {
-            results = await searchGooglePlaces(trimmed);
+            results = await searchGoogleNewAndLegacy(trimmed);
           } catch {
-            // Google key/billing/referrer error — silently fall back to OpenStreetMap.
+            // Google API key/billing/referrer error — fall back cleanly to OpenStreetMap.
             googleFailedRef.current = true;
             setUseEmbedMap(true);
             results = await searchOpenStreetMap(trimmed, controller.signal);
@@ -341,6 +433,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
 
         if (!controller.signal.aborted) {
           setSuggestions(results);
+          setActiveIndex(-1);
           setHasSearched(true);
           setOpen(true);
         }
@@ -433,10 +526,28 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
     }
   };
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
+    if (!open || suggestions.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && activeIndex >= 0) {
+      e.preventDefault();
+      void handleSelectSuggestion(suggestions[activeIndex]);
+    }
+  };
+
   const hasCoords = latitude != null && longitude != null;
 
   return (
-    <div ref={containerRef} className="space-y-2">
+    <div ref={containerRef} className="space-y-2 relative">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <MapPin className="w-3.5 h-3.5 shrink-0" />
         <span>Search a venue or address</span>
@@ -449,6 +560,8 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
           role="combobox"
           aria-expanded={open && (suggestions.length > 0 || hasSearched)}
           aria-autocomplete="list"
+          aria-controls="location-suggestions-list"
+          autoComplete="off"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -457,9 +570,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
           onFocus={() => {
             if (suggestions.length > 0 || hasSearched) setOpen(true);
           }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false);
-          }}
+          onKeyDown={handleKeyDown}
           placeholder="Search venue, street, area, or city…"
           className="w-full h-10 pl-9 pr-9 text-base sm:text-xs rounded-xl premium-glass-chip focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground placeholder:text-muted-foreground"
         />
@@ -472,6 +583,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
             onClick={() => {
               setQuery('');
               setSuggestions([]);
+              setActiveIndex(-1);
               setHasSearched(false);
               setNetworkError('');
               setOpen(false);
@@ -484,17 +596,23 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
 
         {open && query.trim().length >= 3 && (suggestions.length > 0 || (!loading && hasSearched && !networkError)) && (
           <div
+            id="location-suggestions-list"
             role="listbox"
-            className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg max-h-60 overflow-y-auto divide-y divide-border/50"
+            className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg max-h-60 overflow-y-auto divide-y divide-border/50"
           >
             {suggestions.length > 0 ? (
-              suggestions.map((s) => (
+              suggestions.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
                   role="option"
-                  onClick={() => handleSelectSuggestion(s)}
-                  className="w-full px-3 py-2.5 text-left hover:bg-accent/70 focus:bg-accent/70 focus:outline-none transition-colors flex items-start gap-2.5"
+                  aria-selected={idx === activeIndex}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void handleSelectSuggestion(s)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  className={`w-full px-3 py-2.5 text-left focus:outline-none transition-colors flex items-start gap-2.5 ${
+                    idx === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/70 focus:bg-accent/70'
+                  }`}
                 >
                   <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
@@ -514,7 +632,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
         )}
       </div>
 
-      {networkError && <p className="text-xs text-amber-600">{networkError}</p>}
+      {networkError && <p className="text-xs text-amber-600 dark:text-amber-400">{networkError}</p>}
 
       {hasCoords && (
         <div className="space-y-1">
