@@ -30,6 +30,7 @@ interface SuggestionItem {
   id: string;
   mainText: string;
   secondaryText: string;
+  source: 'new' | 'legacy';
   prediction: any;
 }
 
@@ -52,8 +53,8 @@ function parseComponents(components: any[]): Pick<PickedLocation, 'city' | 'stat
 /**
  * Google Places venue search with a live map preview.
  * Renders a themed search input matching the app's light/dark theme and shows
- * live autocomplete recommendations as the user types. Picking a suggestion
- * fills the parent's address fields and stores coordinates + place id.
+ * live autocomplete recommendations as the user types. Supports both Places
+ * API (New) and the legacy AutocompleteService as an automatic fallback.
  */
 export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,6 +63,9 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
   const markerObj = useRef<any>(null);
   const placesLibRef = useRef<any>(null);
   const sessionTokenRef = useRef<any>(null);
+  const legacyServiceRef = useRef<any>(null);
+  const legacyPlacesRef = useRef<any>(null);
+  const newApiFailedRef = useRef(false);
   const reqIdRef = useRef(0);
 
   const [query, setQuery] = useState('');
@@ -106,6 +110,41 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const fetchLegacySuggestions = (trimmed: string): Promise<SuggestionItem[]> => {
+    return new Promise((resolve, reject) => {
+      const g = (window as any).google?.maps?.places;
+      const AutocompleteService = placesLibRef.current?.AutocompleteService ?? g?.AutocompleteService;
+      if (!AutocompleteService) {
+        reject(new Error('AutocompleteService unavailable'));
+        return;
+      }
+      if (!legacyServiceRef.current) {
+        legacyServiceRef.current = new AutocompleteService();
+      }
+      legacyServiceRef.current.getPlacePredictions(
+        { input: trimmed },
+        (predictions: any[] | null, status: string) => {
+          if (status === 'ZERO_RESULTS' || (!predictions && status === 'OK')) {
+            resolve([]);
+            return;
+          }
+          if (status !== 'OK' || !predictions) {
+            reject(new Error(`Legacy Places status: ${status}`));
+            return;
+          }
+          const items: SuggestionItem[] = predictions.map((p: any) => ({
+            id: p.place_id,
+            mainText: p.structured_formatting?.main_text ?? p.description ?? '',
+            secondaryText: p.structured_formatting?.secondary_text ?? '',
+            source: 'legacy',
+            prediction: p,
+          }));
+          resolve(items);
+        }
+      );
+    });
+  };
+
   // Fetch autocomplete recommendations whenever the user types.
   useEffect(() => {
     const trimmed = query.trim();
@@ -118,47 +157,60 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
     const requestId = ++reqIdRef.current;
     const timer = window.setTimeout(async () => {
       const { AutocompleteSuggestion, AutocompleteSessionToken } = placesLibRef.current;
-      if (!AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
-        setError('Places Autocomplete is unavailable with the current Maps API key.');
-        return;
-      }
-
-      if (!sessionTokenRef.current && AutocompleteSessionToken) {
-        sessionTokenRef.current = new AutocompleteSessionToken();
-      }
 
       setSearching(true);
       setError('');
+
+      // 1) Try Places API (New) first unless it already failed on this session.
+      if (!newApiFailedRef.current && AutocompleteSuggestion?.fetchAutocompleteSuggestions) {
+        try {
+          if (!sessionTokenRef.current && AutocompleteSessionToken) {
+            sessionTokenRef.current = new AutocompleteSessionToken();
+          }
+          const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: trimmed,
+            sessionToken: sessionTokenRef.current ?? undefined,
+          });
+          if (requestId !== reqIdRef.current) return;
+
+          const items: SuggestionItem[] = (res?.suggestions ?? [])
+            .map((s: any, idx: number) => {
+              const p = s?.placePrediction;
+              if (!p) return null;
+              const mainText = p.mainText?.text ?? p.text?.text ?? '';
+              const secondaryText = p.secondaryText?.text ?? '';
+              if (!mainText) return null;
+              return {
+                id: p.placeId || `${idx}-${mainText}`,
+                mainText,
+                secondaryText,
+                source: 'new' as const,
+                prediction: p,
+              };
+            })
+            .filter(Boolean) as SuggestionItem[];
+
+          setSuggestions(items);
+          setActiveIndex(-1);
+          setOpen(true);
+          setSearching(false);
+          return;
+        } catch (err) {
+          console.warn('[LocationPicker] Places API (New) failed, falling back to legacy AutocompleteService:', err);
+          newApiFailedRef.current = true;
+        }
+      }
+
+      // 2) Fallback to legacy AutocompleteService.
       try {
-        const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: trimmed,
-          sessionToken: sessionTokenRef.current ?? undefined,
-        });
+        const items = await fetchLegacySuggestions(trimmed);
         if (requestId !== reqIdRef.current) return;
-
-        const items: SuggestionItem[] = (res?.suggestions ?? [])
-          .map((s: any, idx: number) => {
-            const p = s?.placePrediction;
-            if (!p) return null;
-            const mainText =
-              p.mainText?.text ?? p.text?.text ?? '';
-            const secondaryText =
-              p.secondaryText?.text ?? '';
-            if (!mainText) return null;
-            return {
-              id: p.placeId || `${idx}-${mainText}`,
-              mainText,
-              secondaryText,
-              prediction: p,
-            };
-          })
-          .filter(Boolean) as SuggestionItem[];
-
         setSuggestions(items);
         setActiveIndex(-1);
         setOpen(true);
-      } catch {
+      } catch (err) {
         if (requestId !== reqIdRef.current) return;
+        console.error('[LocationPicker] Location suggestions failed:', err);
         setSuggestions([]);
         setError('Could not load location suggestions. Check your connection or API key.');
       } finally {
@@ -174,30 +226,77 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
     setSearching(true);
     setError('');
     try {
-      const place = item.prediction.toPlace();
-      await place.fetchFields({
-        fields: ['displayName', 'formattedAddress', 'location', 'addressComponents', 'id'],
-      });
-      const lat = place.location?.lat();
-      const lng = place.location?.lng();
-      if (lat == null || lng == null) {
-        setError('Could not retrieve coordinates for this location.');
+      if (item.source === 'new') {
+        const place = item.prediction.toPlace();
+        await place.fetchFields({
+          fields: ['displayName', 'formattedAddress', 'location', 'addressComponents', 'id'],
+        });
+        const lat = place.location?.lat();
+        const lng = place.location?.lng();
+        if (lat == null || lng == null) {
+          setError('Could not retrieve coordinates for this location.');
+          return;
+        }
+        const parts = parseComponents(place.addressComponents ?? []);
+        const displayLabel = [item.mainText, item.secondaryText].filter(Boolean).join(', ');
+        setQuery(place.formattedAddress || displayLabel || item.mainText);
+        sessionTokenRef.current = null;
+        onPick({
+          name: place.displayName ?? item.mainText,
+          address: place.formattedAddress ?? displayLabel,
+          latitude: lat,
+          longitude: lng,
+          placeId: place.id ?? '',
+          ...parts,
+        });
         return;
       }
-      const parts = parseComponents(place.addressComponents ?? []);
-      const displayLabel = [item.mainText, item.secondaryText].filter(Boolean).join(', ');
-      setQuery(place.formattedAddress || displayLabel || item.mainText);
-      // Reset session token after completing a selection.
-      sessionTokenRef.current = null;
-      onPick({
-        name: place.displayName ?? item.mainText,
-        address: place.formattedAddress ?? displayLabel,
-        latitude: lat,
-        longitude: lng,
-        placeId: place.id ?? '',
-        ...parts,
+
+      // Legacy PlacesService.getDetails
+      const g = (window as any).google?.maps?.places;
+      const PlacesService = placesLibRef.current?.PlacesService ?? g?.PlacesService;
+      if (!PlacesService) {
+        setError('Place details service is unavailable.');
+        return;
+      }
+      if (!legacyPlacesRef.current) {
+        const dummy = document.createElement('div');
+        legacyPlacesRef.current = new PlacesService(dummy);
+      }
+      await new Promise<void>((resolve, reject) => {
+        legacyPlacesRef.current.getDetails(
+          {
+            placeId: item.prediction.place_id,
+            fields: ['name', 'formatted_address', 'geometry', 'address_components', 'place_id'],
+          },
+          (place: any, status: string) => {
+            if (status !== 'OK' || !place) {
+              reject(new Error(`Place details status: ${status}`));
+              return;
+            }
+            const lat = place.geometry?.location?.lat?.();
+            const lng = place.geometry?.location?.lng?.();
+            if (lat == null || lng == null) {
+              reject(new Error('Missing coordinates'));
+              return;
+            }
+            const parts = parseComponents(place.address_components ?? []);
+            const displayLabel = [item.mainText, item.secondaryText].filter(Boolean).join(', ');
+            setQuery(place.formatted_address || displayLabel || item.mainText);
+            onPick({
+              name: place.name ?? item.mainText,
+              address: place.formatted_address ?? displayLabel,
+              latitude: lat,
+              longitude: lng,
+              placeId: place.place_id ?? '',
+              ...parts,
+            });
+            resolve();
+          }
+        );
       });
-    } catch {
+    } catch (err) {
+      console.error('[LocationPicker] Failed to fetch place details:', err);
       setError('Failed to fetch details for the selected location.');
     } finally {
       setSearching(false);
@@ -270,7 +369,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
 
       {/* Themed search box matching light/dark page theme */}
       <div className="relative">
-        <Search className="w-4 h-4 text-muted-foreground pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-muted-foreground pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 z-10" />
         <input
           type="text"
           value={query}
@@ -289,10 +388,10 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
           aria-autocomplete="list"
           aria-controls="location-suggestions-list"
           autoComplete="off"
-          className="w-full h-10 pl-9 pr-9 text-base sm:text-xs rounded-xl premium-glass-chip bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-60 transition-colors"
+          className="w-full h-10 pl-10 pr-9 text-base sm:text-xs rounded-xl premium-glass-chip bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-60 transition-colors"
         />
         {searching ? (
-          <Loader2 className="w-4 h-4 text-muted-foreground animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+          <Loader2 className="w-4 h-4 text-muted-foreground animate-spin absolute right-3 top-1/2 -translate-y-1/2 z-10" />
         ) : query ? (
           <button
             type="button"
@@ -303,7 +402,7 @@ export function LocationPicker({ latitude, longitude, placeId, onPick }: Props) 
               setError('');
             }}
             aria-label="Clear location search"
-            className="p-0.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors absolute right-2.5 top-1/2 -translate-y-1/2"
+            className="p-0.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors absolute right-2.5 top-1/2 -translate-y-1/2 z-10"
           >
             <X className="w-3.5 h-3.5" />
           </button>
