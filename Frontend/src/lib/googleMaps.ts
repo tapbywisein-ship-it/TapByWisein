@@ -58,8 +58,29 @@ export function loadGoogleMaps(): Promise<void> {
     : Promise.reject(new Error('Failed to bootstrap Google Maps'));
 }
 
+/**
+ * Subscribes to Google Maps runtime auth failures (`RefererNotAllowedMapError`,
+ * `ApiNotActivatedMapError`, `BillingNotEnabledMapError`, etc.) so UI widgets
+ * can degrade gracefully instead of staying stuck in an error state.
+ */
+export function onGoogleAuthFailure(cb: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const w = window as unknown as { gm_authFailure?: () => void };
+  const prev = w.gm_authFailure;
+  let active = true;
+  w.gm_authFailure = () => {
+    if (active) cb();
+    prev?.();
+  };
+  return () => {
+    active = false;
+  };
+}
+
 /** Directions link to a place — opens the Google Maps app/site with navigation. */
 export function mapsDirectionsUrl(lat: number, lng: number, placeId?: string | null): string {
   const base = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-  return placeId ? `${base}&destination_place_id=${encodeURIComponent(placeId)}` : base;
+  return placeId && !placeId.startsWith('osm:')
+    ? `${base}&destination_place_id=${encodeURIComponent(placeId)}`
+    : base;
 }

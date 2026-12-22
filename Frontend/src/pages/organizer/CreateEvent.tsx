@@ -1413,7 +1413,7 @@ const CreateEventPage = () => {
                       }
                     />
 
-                    {form.placeId ? (
+                    {form.placeId && form.country && form.state && form.city ? (
                       <div className={`p-3 rounded-lg text-xs space-y-1 ${isDark ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15' : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15'}`}>
                         <div className={isDark ? 'text-neutral-300' : 'text-neutral-700'}>
                           {[form.city, form.state, form.country].filter(Boolean).join(', ') || 'Location selected'}
