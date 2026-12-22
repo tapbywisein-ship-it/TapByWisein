@@ -179,7 +179,7 @@ const LEGACY_FONT_SIZE_MAP: Record<string, string> = {
 
 function sanitizeDomNode(node: Node, outDoc: Document): Node | null {
   if (node.nodeType === Node.TEXT_NODE) {
-    return outDoc.createTextNode(node.textContent ?? '');
+    return outDoc.createTextNode((node.textContent ?? '').replace(/\u200b/g, ''));
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
 

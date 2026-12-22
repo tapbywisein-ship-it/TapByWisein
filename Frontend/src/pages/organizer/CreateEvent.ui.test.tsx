@@ -224,7 +224,19 @@ describe('CreateEvent - Event Type UI', () => {
     fireEvent.click(screen.getByLabelText('Bold'));
     expect(editor.querySelector('strong, b')?.textContent).toBe('highlights');
 
-    // Increase & decrease font size on selected text via + / -
+    // Clicking Bold again cleanly deselects bold without keeping it bold
+    fireEvent.click(screen.getByLabelText('Bold'));
+    expect(editor.querySelector('strong, b')).toBeNull();
+    expect(editor.textContent).toBe('Schedule highlights');
+
+    // Re-bold only "highlights" and adjust size + font strictly on that word
+    const highlightsText = editor.lastChild!;
+    const reSelect = document.createRange();
+    reSelect.selectNodeContents(highlightsText);
+    sel.removeAllRanges();
+    sel.addRange(reSelect);
+    fireEvent.click(screen.getByLabelText('Bold'));
+
     const boldEl = editor.querySelector('strong, b')!;
     const boldRange = document.createRange();
     boldRange.selectNodeContents(boldEl);
@@ -237,9 +249,10 @@ describe('CreateEvent - Event Type UI', () => {
     fireEvent.click(screen.getByLabelText('Decrease font size'));
     expect(editor.querySelector('span')?.style.fontSize).toBe('14px');
 
-    // Change font family
+    // Change font family — only the selected span gets Instrument Serif, "Schedule " stays outside
     fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'serif' } });
     expect(editor.querySelector('span')?.style.fontFamily).toContain('Instrument Serif');
+    expect(editor.querySelector('span')?.textContent).toBe('highlights');
 
     // Toggle Heading 1
     fireEvent.click(screen.getByLabelText('Heading 1'));

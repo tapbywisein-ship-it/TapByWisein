@@ -9,52 +9,17 @@ import {
   normalizeFontSize,
   sanitizeRichHtml,
 } from '@/lib/formatDescription';
+import {
+  applyInlineStyleToRange,
+  toggleHeadingBlock,
+  toggleInlineFormat,
+} from '@/lib/richTextDom';
 
 interface RichDescriptionEditorProps {
   value: string;
   onChange: (nextHtml: string) => void;
   placeholder?: string;
   isDark?: boolean;
-}
-
-function getBlockAncestor(node: Node | null, root: HTMLElement): HTMLElement | null {
-  let cur: Node | null = node;
-  while (cur && cur !== root) {
-    if (cur.nodeType === Node.ELEMENT_NODE) {
-      const tag = (cur as HTMLElement).tagName.toLowerCase();
-      if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'p' || tag === 'div' || tag === 'li') {
-        return cur as HTMLElement;
-      }
-    }
-    cur = cur.parentNode;
-  }
-  return null;
-}
-
-function cleanNestedSpanStyle(root: Node, prop: 'fontSize' | 'fontFamily') {
-  if (root.nodeType === Node.ELEMENT_NODE) {
-    const el = root as HTMLElement;
-    if (el.tagName.toLowerCase() === 'span') {
-      el.style[prop] = '';
-    }
-  }
-  root.childNodes.forEach((child) => cleanNestedSpanStyle(child, prop));
-}
-
-function unwrapEmptySpans(root: HTMLElement) {
-  root.querySelectorAll('span').forEach((span) => {
-    const parent = span.parentNode;
-    if (!parent) return;
-    const hasContent = Boolean(span.textContent?.length) || Boolean(span.querySelector('br'));
-    if (!hasContent) {
-      parent.removeChild(span);
-      return;
-    }
-    if (!span.getAttribute('style')?.trim()) {
-      while (span.firstChild) parent.insertBefore(span.firstChild, span);
-      parent.removeChild(span);
-    }
-  });
 }
 
 export function RichDescriptionEditor({
@@ -77,13 +42,12 @@ export function RichDescriptionEditor({
     fontId: 'default',
   });
 
-  // Sync external value (initial hydration or edit-mode load from server) without clobbering user typing.
+  // Sync external value (initial load or edit-mode prefill) without clobbering user typing.
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
     if (value !== lastEmittedRef.current) {
-      const hydrated = descriptionToEditorHtml(value);
-      el.innerHTML = hydrated;
+      el.innerHTML = descriptionToEditorHtml(value);
       lastEmittedRef.current = value;
       setIsEmpty(!(el.textContent ?? '').replace(/\u200b/g, '').trim() && !el.querySelector('li'));
     }
@@ -93,13 +57,27 @@ export function RichDescriptionEditor({
     const root = editorRef.current;
     const sel = window.getSelection();
     if (!root || !sel || sel.rangeCount === 0) return;
+
     const range = sel.getRangeAt(0);
     if (!root.contains(range.commonAncestorContainer)) return;
 
-    savedRangeRef.current = range.cloneRange();
+    // Preserve exact range whenever editor owns focus (or no saved range exists yet).
+    if (document.activeElement === root || !savedRangeRef.current) {
+      savedRangeRef.current = range.cloneRange();
+    }
 
+    // If selection is non-collapsed at an element boundary (e.g. startContainer is parent <p>
+    // with startOffset pointing to <strong>), inspect the selected child node as well.
     let node: Node | null = range.startContainer;
-    if (node.nodeType === Node.TEXT_NODE) node = node.parentNode;
+    if (node.nodeType === Node.ELEMENT_NODE && !range.collapsed && node.childNodes[range.startOffset]) {
+      const child = node.childNodes[range.startOffset];
+      if (child.nodeType === Node.ELEMENT_NODE) {
+        node = child;
+      }
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      node = node.parentNode;
+    }
 
     let bold = false;
     let italic = false;
@@ -144,15 +122,6 @@ export function RichDescriptionEditor({
       cur = cur.parentNode;
     }
 
-    if (typeof document.queryCommandState === 'function') {
-      try {
-        bold = bold || document.queryCommandState('bold');
-        italic = italic || document.queryCommandState('italic');
-      } catch {
-        // Ignore queryCommandState errors on detached nodes in tests.
-      }
-    }
-
     setActiveFormats({ bold, italic, heading, list, fontSize, fontId });
   };
 
@@ -162,9 +131,17 @@ export function RichDescriptionEditor({
     return () => document.removeEventListener('selectionchange', onSelChange);
   }, []);
 
-  const commitEditor = () => {
+  const commitEditor = (nextSelection?: Range) => {
     const el = editorRef.current;
     if (!el) return;
+    if (nextSelection) {
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(nextSelection);
+      }
+      savedRangeRef.current = nextSelection.cloneRange();
+    }
     const cleaned = sanitizeRichHtml(el.innerHTML);
     lastEmittedRef.current = cleaned;
     setIsEmpty(!(el.textContent ?? '').replace(/\u200b/g, '').trim() && !el.querySelector('li'));
@@ -172,25 +149,38 @@ export function RichDescriptionEditor({
     readToolbarState();
   };
 
+  /**
+   * Restores the active selection cleanly before applying any command, ensuring
+   * blur -> focus transitions (e.g. from the Font `<select>`) never reset caret to index 0.
+   */
   const restoreRange = (): Range | null => {
     const root = editorRef.current;
     if (!root) return null;
-    root.focus();
     const sel = window.getSelection();
     if (!sel) return null;
 
-    if (sel.rangeCount > 0) {
-      const current = sel.getRangeAt(0);
-      if (root.contains(current.commonAncestorContainer)) {
-        savedRangeRef.current = current.cloneRange();
-        return current;
-      }
+    if (
+      sel.rangeCount > 0 &&
+      root.contains(sel.getRangeAt(0).commonAncestorContainer) &&
+      (document.activeElement === root || !savedRangeRef.current)
+    ) {
+      const live = sel.getRangeAt(0);
+      savedRangeRef.current = live.cloneRange();
+      return live;
     }
 
-    if (savedRangeRef.current && root.contains(savedRangeRef.current.commonAncestorContainer)) {
+    const saved =
+      savedRangeRef.current && root.contains(savedRangeRef.current.commonAncestorContainer)
+        ? savedRangeRef.current.cloneRange()
+        : null;
+
+    root.focus();
+
+    if (saved) {
       sel.removeAllRanges();
-      sel.addRange(savedRangeRef.current);
-      return savedRangeRef.current;
+      sel.addRange(saved);
+      savedRangeRef.current = saved.cloneRange();
+      return saved;
     }
 
     const fallback = document.createRange();
@@ -202,114 +192,25 @@ export function RichDescriptionEditor({
     return fallback;
   };
 
-  const toggleInlineTag = (command: 'bold' | 'italic', fallbackTag: 'strong' | 'em') => {
+  const handleInline = (tag: 'strong' | 'em') => {
     const root = editorRef.current;
     if (!root) return;
     const range = restoreRange();
     if (!range) return;
-
-    const beforeHtml = root.innerHTML;
-    let applied = false;
-    if (typeof document.execCommand === 'function') {
-      try {
-        applied = document.execCommand(command, false);
-      } catch {
-        applied = false;
-      }
-    }
-
-    // Fallback when execCommand is unavailable (e.g., jsdom tests) or made no change on a range.
-    if ((!applied || root.innerHTML === beforeHtml) && !range.collapsed) {
-      const existingAncestor = (() => {
-        let cur: Node | null = range.commonAncestorContainer;
-        while (cur && cur !== root) {
-          if (cur.nodeType === Node.ELEMENT_NODE) {
-            const t = (cur as HTMLElement).tagName.toLowerCase();
-            if (t === fallbackTag || (fallbackTag === 'strong' && t === 'b') || (fallbackTag === 'em' && t === 'i')) {
-              return cur as HTMLElement;
-            }
-          }
-          cur = cur.parentNode;
-        }
-        return null;
-      })();
-
-      if (existingAncestor && existingAncestor.parentNode) {
-        const parent = existingAncestor.parentNode;
-        while (existingAncestor.firstChild) {
-          parent.insertBefore(existingAncestor.firstChild, existingAncestor);
-        }
-        parent.removeChild(existingAncestor);
-      } else {
-        const wrapper = document.createElement(fallbackTag);
-        wrapper.appendChild(range.extractContents());
-        range.insertNode(wrapper);
-        const sel = window.getSelection();
-        if (sel) {
-          const nextRange = document.createRange();
-          nextRange.selectNodeContents(wrapper);
-          sel.removeAllRanges();
-          sel.addRange(nextRange);
-          savedRangeRef.current = nextRange.cloneRange();
-        }
-      }
-    }
-
-    commitEditor();
+    const nextRange = toggleInlineFormat(root, range, tag);
+    commitEditor(nextRange);
   };
 
-  const toggleHeading = (tag: 'h1' | 'h2') => {
+  const handleHeading = (tag: 'h1' | 'h2') => {
     const root = editorRef.current;
     if (!root) return;
     const range = restoreRange();
     if (!range) return;
-
-    const block = getBlockAncestor(range.startContainer, root);
-    const currentTag = block?.tagName.toLowerCase();
-    const targetTag = currentTag === tag ? 'p' : tag;
-
-    if (block && block.parentNode && currentTag !== 'li') {
-      const replacement = document.createElement(targetTag);
-      while (block.firstChild) replacement.appendChild(block.firstChild);
-      block.parentNode.replaceChild(replacement, block);
-      const sel = window.getSelection();
-      if (sel) {
-        const r = document.createRange();
-        r.selectNodeContents(replacement);
-        r.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(r);
-        savedRangeRef.current = r.cloneRange();
-      }
-    } else if (typeof document.execCommand === 'function') {
-      try {
-        document.execCommand('formatBlock', false, targetTag);
-      } catch {
-        // Wrap loose text into heading block cleanly.
-        const replacement = document.createElement(targetTag);
-        if (!range.collapsed) {
-          replacement.appendChild(range.extractContents());
-          range.insertNode(replacement);
-        } else {
-          replacement.innerHTML = '<br>';
-          root.appendChild(replacement);
-        }
-      }
-    } else {
-      const replacement = document.createElement(targetTag);
-      if (!range.collapsed) {
-        replacement.appendChild(range.extractContents());
-        range.insertNode(replacement);
-      } else {
-        while (root.firstChild) replacement.appendChild(root.firstChild);
-        root.appendChild(replacement);
-      }
-    }
-
-    commitEditor();
+    const nextRange = toggleHeadingBlock(root, range, tag);
+    commitEditor(nextRange);
   };
 
-  const toggleBulletList = () => {
+  const handleBulletList = () => {
     const root = editorRef.current;
     if (!root) return;
     const range = restoreRange();
@@ -321,7 +222,7 @@ export function RichDescriptionEditor({
         commitEditor();
         return;
       } catch {
-        // Fall through to manual list toggle.
+        // Fallback below if execCommand throws.
       }
     }
 
@@ -336,107 +237,18 @@ export function RichDescriptionEditor({
       ul.appendChild(li);
       root.appendChild(ul);
     }
-    commitEditor();
+    const next = document.createRange();
+    next.selectNodeContents(li);
+    next.collapse(false);
+    commitEditor(next);
   };
 
-  const applySpanStyle = (prop: 'fontSize' | 'fontFamily', cssValue: string) => {
+  const stepFontSize = (delta: -1 | 1) => {
     const root = editorRef.current;
     if (!root) return;
     const range = restoreRange();
     if (!range) return;
 
-    if (range.collapsed) {
-      // If caret sits inside an existing styled span, update it directly.
-      let cur: Node | null = range.startContainer;
-      while (cur && cur !== root) {
-        if (cur.nodeType === Node.ELEMENT_NODE && (cur as HTMLElement).tagName.toLowerCase() === 'span') {
-          (cur as HTMLElement).style[prop] = cssValue;
-          unwrapEmptySpans(root);
-          commitEditor();
-          return;
-        }
-        cur = cur.parentNode;
-      }
-      // Otherwise create an inline typing span with zero-width anchor so next typed chars inherit style.
-      const span = document.createElement('span');
-      if (cssValue) span.style[prop] = cssValue;
-      const textNode = document.createTextNode('\u200b');
-      span.appendChild(textNode);
-      range.insertNode(span);
-      const sel = window.getSelection();
-      if (sel) {
-        const nextRange = document.createRange();
-        nextRange.setStart(textNode, 1);
-        nextRange.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nextRange);
-        savedRangeRef.current = nextRange.cloneRange();
-      }
-      commitEditor();
-      return;
-    }
-
-    // If selection already covers the full contents of an enclosing <span>, update it in-place
-    // so repeated + / - or font clicks never wrap <span> inside another <span>.
-    let ancestorSpan: HTMLElement | null = null;
-    let cur: Node | null = range.commonAncestorContainer;
-    while (cur && cur !== root) {
-      if (
-        cur.nodeType === Node.ELEMENT_NODE &&
-        (cur as HTMLElement).tagName.toLowerCase() === 'span' &&
-        (cur.textContent ?? '') === range.toString()
-      ) {
-        ancestorSpan = cur as HTMLElement;
-        break;
-      }
-      cur = cur.parentNode;
-    }
-
-    if (ancestorSpan) {
-      ancestorSpan.style[prop] = cssValue;
-      ancestorSpan.childNodes.forEach((child) => cleanNestedSpanStyle(child, prop));
-      unwrapEmptySpans(root);
-      const sel = window.getSelection();
-      if (sel && root.contains(ancestorSpan)) {
-        const nextRange = document.createRange();
-        nextRange.selectNodeContents(ancestorSpan);
-        sel.removeAllRanges();
-        sel.addRange(nextRange);
-        savedRangeRef.current = nextRange.cloneRange();
-      }
-      commitEditor();
-      return;
-    }
-
-    const frag = range.extractContents();
-    cleanNestedSpanStyle(frag, prop);
-
-    let insertedNode: Node = frag;
-    if (cssValue) {
-      const span = document.createElement('span');
-      span.style[prop] = cssValue;
-      span.appendChild(frag);
-      insertedNode = span;
-      range.insertNode(span);
-    } else {
-      range.insertNode(frag);
-    }
-
-    unwrapEmptySpans(root);
-
-    const sel = window.getSelection();
-    if (sel && insertedNode instanceof HTMLElement && root.contains(insertedNode)) {
-      const nextRange = document.createRange();
-      nextRange.selectNodeContents(insertedNode);
-      sel.removeAllRanges();
-      sel.addRange(nextRange);
-      savedRangeRef.current = nextRange.cloneRange();
-    }
-
-    commitEditor();
-  };
-
-  const stepFontSize = (delta: -1 | 1) => {
     const current = activeFormats.fontSize;
     let nextIdx = FONT_SIZE_STEPS.findIndex((s) => s >= current);
     if (nextIdx === -1) nextIdx = FONT_SIZE_STEPS.length - 1;
@@ -447,14 +259,20 @@ export function RichDescriptionEditor({
       nextIdx = FONT_SIZE_STEPS[nextIdx] < current ? nextIdx : Math.max(0, nextIdx - 1);
     }
     const nextSize = FONT_SIZE_STEPS[nextIdx];
-    applySpanStyle('fontSize', `${nextSize}px`);
+    const nextRange = applyInlineStyleToRange(root, range, 'fontSize', `${nextSize}px`);
+    commitEditor(nextRange);
     setActiveFormats((prev) => ({ ...prev, fontSize: nextSize }));
   };
 
   const handleFontChange = (fontId: string) => {
+    const root = editorRef.current;
     const font = DESCRIPTION_FONTS.find((f) => f.id === fontId);
-    if (!font) return;
-    applySpanStyle('fontFamily', font.css);
+    if (!root || !font) return;
+    const range = restoreRange();
+    if (!range) return;
+
+    const nextRange = applyInlineStyleToRange(root, range, 'fontFamily', font.css);
+    commitEditor(nextRange);
     setActiveFormats((prev) => ({ ...prev, fontId: font.id }));
   };
 
@@ -469,7 +287,7 @@ export function RichDescriptionEditor({
 
   return (
     <div className="mt-3 space-y-2 min-w-0">
-      {/* Compact WYSIWYG Formatting Toolbar */}
+      {/* MS-Word-style WYSIWYG Formatting Toolbar */}
       <div
         className={`flex flex-wrap items-center gap-1.5 pb-2 border-b ${
           isDark ? 'border-white/10' : 'border-neutral-200/80'
@@ -479,9 +297,10 @@ export function RichDescriptionEditor({
           <button
             type="button"
             aria-label="Heading 1"
+            aria-pressed={activeFormats.heading === 'h1'}
             title="Heading 1"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => toggleHeading('h1')}
+            onClick={() => handleHeading('h1')}
             className={btnBase(activeFormats.heading === 'h1')}
           >
             <Heading1 className="w-3.5 h-3.5" />
@@ -489,9 +308,10 @@ export function RichDescriptionEditor({
           <button
             type="button"
             aria-label="Heading 2"
+            aria-pressed={activeFormats.heading === 'h2'}
             title="Heading 2"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => toggleHeading('h2')}
+            onClick={() => handleHeading('h2')}
             className={btnBase(activeFormats.heading === 'h2')}
           >
             <Heading2 className="w-3.5 h-3.5" />
@@ -499,9 +319,10 @@ export function RichDescriptionEditor({
           <button
             type="button"
             aria-label="Bold"
+            aria-pressed={activeFormats.bold}
             title="Bold (Ctrl+B)"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => toggleInlineTag('bold', 'strong')}
+            onClick={() => handleInline('strong')}
             className={`${btnBase(activeFormats.bold)} font-bold`}
           >
             <Bold className="w-3.5 h-3.5" />
@@ -509,9 +330,10 @@ export function RichDescriptionEditor({
           <button
             type="button"
             aria-label="Italic"
+            aria-pressed={activeFormats.italic}
             title="Italic (Ctrl+I)"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => toggleInlineTag('italic', 'em')}
+            onClick={() => handleInline('em')}
             className={`${btnBase(activeFormats.italic)} italic`}
           >
             <Italic className="w-3.5 h-3.5" />
@@ -519,9 +341,10 @@ export function RichDescriptionEditor({
           <button
             type="button"
             aria-label="Bullet list"
+            aria-pressed={activeFormats.list}
             title="Bullet list"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleBulletList}
+            onClick={handleBulletList}
             className={btnBase(activeFormats.list)}
           >
             <List className="w-3.5 h-3.5" />
@@ -575,7 +398,7 @@ export function RichDescriptionEditor({
           aria-label="Font family"
           title="Change font of selected text"
           value={activeFormats.fontId}
-          onFocus={() => {
+          onMouseDown={() => {
             const root = editorRef.current;
             const sel = window.getSelection();
             if (root && sel && sel.rangeCount > 0 && root.contains(sel.getRangeAt(0).commonAncestorContainer)) {
@@ -620,17 +443,18 @@ export function RichDescriptionEditor({
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="sentences"
-          onInput={commitEditor}
-          onBlur={commitEditor}
+          onInput={() => commitEditor()}
+          onBlur={() => commitEditor()}
           onKeyUp={readToolbarState}
           onMouseUp={readToolbarState}
+          onTouchEnd={readToolbarState}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
               e.preventDefault();
-              toggleInlineTag('bold', 'strong');
+              handleInline('strong');
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
               e.preventDefault();
-              toggleInlineTag('italic', 'em');
+              handleInline('em');
             }
           }}
           className={`w-full px-3 py-2.5 text-base sm:text-sm font-normal leading-relaxed rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/50 min-h-[112px] overflow-hidden break-words [&_h1]:text-lg [&_h1]:font-bold [&_h1]:leading-snug [&_h1]:my-1 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-snug [&_h2]:my-1 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1 [&_p]:my-0.5 ${
