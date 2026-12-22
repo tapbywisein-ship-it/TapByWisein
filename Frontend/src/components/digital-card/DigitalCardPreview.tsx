@@ -85,7 +85,7 @@ export const DigitalCardPreview = ({
           {/* ============================================================== */}
           <div
             className={`absolute inset-0 w-full h-full rounded-2xl sm:rounded-3xl ${
-              isLarge ? 'p-8 sm:p-11' : 'p-6 sm:p-8'
+              isLarge ? 'p-5 sm:p-11' : 'p-4 sm:p-8'
             } flex flex-col justify-between border border-slate-300/80 shadow-[0_25px_60px_-15px_rgba(25,129,254,0.35),0_10px_25px_-5px_rgba(0,0,0,0.12)] overflow-hidden bg-gradient-to-br from-[#F8FAFC] via-[#E2E8F0] to-[#CBD5E1]`}
             style={{
               backfaceVisibility: 'hidden',
@@ -230,7 +230,7 @@ export const DigitalCardPreview = ({
           {/* ============================================================== */}
           <div
             className={`absolute inset-0 w-full h-full rounded-2xl sm:rounded-3xl ${
-              isLarge ? 'p-8 sm:p-10' : 'p-6 sm:p-7'
+              isLarge ? 'p-5 sm:p-10' : 'p-3.5 sm:p-7'
             } flex flex-col items-center justify-between border border-slate-300/80 shadow-[0_25px_60px_-15px_rgba(25,129,254,0.35),0_10px_25px_-5px_rgba(0,0,0,0.12)] overflow-hidden bg-gradient-to-br from-[#F8FAFC] via-[#E2E8F0] to-[#CBD5E1]`}
             style={{
               transform: 'rotateY(180deg)',
@@ -323,7 +323,7 @@ export const DigitalCardPreview = ({
             {/* Central QR Code on Precision White Surface */}
             <div
               data-card-qr="true"
-              className={`${isLarge ? 'p-4 sm:p-5 rounded-3xl' : 'p-3 rounded-2xl'} bg-white/95 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.18),0_0_0_1px_rgba(255,255,255,0.8)] border border-slate-200/80 flex flex-col items-center justify-center my-auto relative z-10`}
+              className={`${isLarge ? 'p-3 sm:p-5 rounded-2xl sm:rounded-3xl' : 'p-2 sm:p-3 rounded-xl sm:rounded-2xl'} bg-white/95 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.18),0_0_0_1px_rgba(255,255,255,0.8)] border border-slate-200/80 flex flex-col items-center justify-center my-auto relative z-10`}
             >
               <QRCodeSVG
                 value={publicUrl}
@@ -332,8 +332,9 @@ export const DigitalCardPreview = ({
                 fgColor="#0F172A"
                 level="Q"
                 marginSize={1}
+                className={isLarge ? 'w-24 h-24 sm:w-[145px] sm:h-[145px]' : 'w-16 h-16 sm:w-[100px] sm:h-[100px]'}
               />
-              <span className={`${isLarge ? 'text-[11px] sm:text-xs mt-2' : 'text-[9px] mt-1.5'} font-bold uppercase tracking-widest text-[#1981FE]`}>
+              <span className={`${isLarge ? 'text-[10px] sm:text-xs mt-1.5 sm:mt-2' : 'text-[8px] sm:text-[9px] mt-1 sm:mt-1.5'} font-bold uppercase tracking-widest text-[#1981FE]`}>
                 TAP OR SCAN
               </span>
             </div>

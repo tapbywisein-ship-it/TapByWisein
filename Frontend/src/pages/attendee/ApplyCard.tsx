@@ -37,19 +37,19 @@ const ApplyCardPage = () => {
       <div className="space-y-6 pb-24 md:pb-8">
         {/* ── Top Tabs Segment Control ── */}
         <div className="flex items-center justify-center sm:justify-start">
-          <div className="inline-flex p-1 bg-muted/60 border border-border/80 rounded-2xl shadow-xs">
+          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 bg-muted/60 border border-border/80 rounded-2xl shadow-xs gap-1 sm:gap-0">
             <button
               type="button"
               onClick={() => handleTabChange('digital')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
                 activeTab === 'digital'
                   ? 'bg-card text-foreground shadow-sm border border-border/60'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Smartphone className="w-4 h-4 text-primary" />
-              <span>Digital Card</span>
-              <span className="text-[10px] bg-primary/10 text-primary font-bold px-1.5 py-0.2 rounded-full border border-primary/20">
+              <Smartphone className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">Digital Card</span>
+              <span className="text-[10px] bg-primary/10 text-primary font-bold px-1.5 py-0.5 rounded-full border border-primary/20 hidden xs:inline-block sm:inline-block">
                 Instant
               </span>
             </button>
@@ -57,15 +57,15 @@ const ApplyCardPage = () => {
             <button
               type="button"
               onClick={() => handleTabChange('physical')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+              className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
                 activeTab === 'physical'
                   ? 'bg-card text-foreground shadow-sm border border-border/60'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <CreditCard className="w-4 h-4 text-primary" />
-              <span>Physical Card</span>
-              <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.2 rounded-full">
+              <CreditCard className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">Physical Card</span>
+              <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full hidden xs:inline-block sm:inline-block">
                 ₹499 NFC
               </span>
             </button>

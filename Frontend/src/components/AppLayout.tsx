@@ -345,7 +345,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
         <div className="md:hidden fixed inset-0 z-[60]" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-0 bg-background/70 backdrop-blur-sm" aria-hidden />
           <div
-            className="absolute bottom-0 left-0 right-0 rounded-t-2xl border-t border-border bg-card shadow-card p-4"
+            className="absolute bottom-0 left-0 right-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-card p-4"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
             onClick={(e) => e.stopPropagation()}
           >

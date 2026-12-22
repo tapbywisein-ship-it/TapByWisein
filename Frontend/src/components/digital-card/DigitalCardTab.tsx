@@ -169,37 +169,39 @@ export const DigitalCardTab = () => {
   }
 
   return (
-    <div className="space-y-6 py-2 max-w-5xl mx-auto">
+    <div className="space-y-5 sm:space-y-6 py-2 max-w-5xl mx-auto">
       {/* ── Page Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/40 pb-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            Your Digital Business Card
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-foreground flex flex-wrap items-center gap-2">
+            <span>Your Digital Business Card</span>
             <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
               Live
             </span>
           </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-medium">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1 font-medium">
             Tap. Connect. Grow — your identity, one tap away.
           </p>
         </div>
 
         {/* Top Quick Actions */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={() => setIsEditing(!isEditing)}
-            className="rounded-xl h-9 text-xs font-semibold gap-1.5"
+            className="rounded-xl h-9 text-xs font-semibold gap-1.5 w-full sm:w-auto"
           >
             <Edit3 className="w-3.5 h-3.5" />
             {isEditing ? 'Close Editor' : 'Edit Card'}
           </Button>
 
           <Button
+            type="button"
             size="sm"
             onClick={handleShare}
-            className="rounded-xl h-9 text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm"
+            className="rounded-xl h-9 text-xs font-semibold gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm w-full sm:w-auto"
           >
             <Share2 className="w-3.5 h-3.5" />
             Share Card
@@ -208,12 +210,12 @@ export const DigitalCardTab = () => {
       </div>
 
       {/* ── Public Link Banner ── */}
-      <Surface className="p-3 sm:p-4 rounded-2xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+      <Surface className="p-3.5 sm:p-4 rounded-2xl border border-primary/20 bg-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
-            <QrCode className="w-4.5 h-4.5" />
+            <QrCode className="w-4 h-4" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-foreground">Your Public Card URL</p>
             <p className="text-xs text-muted-foreground truncate font-mono">
               {displayUrl}
@@ -221,12 +223,13 @@ export const DigitalCardTab = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto flex-shrink-0">
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={handleCopyLink}
-            className="h-8 px-3 text-xs rounded-lg gap-1.5 bg-card"
+            className="h-9 sm:h-8 px-3 text-xs rounded-xl sm:rounded-lg gap-1.5 bg-card w-full sm:w-auto"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
             {copied ? 'Copied!' : 'Copy Link'}
@@ -236,21 +239,21 @@ export const DigitalCardTab = () => {
             size="sm"
             variant="outline"
             asChild
-            className="h-8 px-3 text-xs rounded-lg gap-1.5 bg-card"
+            className="h-9 sm:h-8 px-3 text-xs rounded-xl sm:rounded-lg gap-1.5 bg-card w-full sm:w-auto"
           >
             <a href={publicCardUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="w-3.5 h-3.5" />
-              View Public Page
+              View Page
             </a>
           </Button>
         </div>
       </Surface>
 
       {/* ── Main Content Grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
         {/* Left Column: Live Card Preview & Quick Action Bar */}
-        <div className={`space-y-5 ${isEditing ? 'lg:col-span-6' : 'lg:col-span-7 lg:mx-auto w-full'}`}>
-          <Surface className="p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-sm bg-card/60 flex flex-col items-center">
+        <div className={`space-y-4 sm:space-y-5 ${isEditing ? 'lg:col-span-6' : 'lg:col-span-7 lg:mx-auto w-full'}`}>
+          <Surface className="p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl border border-border shadow-sm bg-card/60 flex flex-col items-center">
             <div className="w-full flex items-center justify-between mb-4 pb-3 border-b border-border/60">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Live Card Preview
@@ -463,7 +466,7 @@ export const DigitalCardTab = () => {
 
       {/* QR Code Display & Download Dialog */}
       <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
-        <DialogContent className="sm:max-w-sm rounded-3xl p-6 text-center">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-3xl p-5 sm:p-6 text-center">
           <DialogHeader className="text-center sm:text-center space-y-1.5">
             <DialogTitle className="text-lg font-bold tracking-tight">Your Card QR Code</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -472,7 +475,7 @@ export const DigitalCardTab = () => {
           </DialogHeader>
 
           <div className="flex flex-col items-center gap-3.5 py-2">
-            <div className="p-5 rounded-3xl bg-white border border-border/80 shadow-md inline-flex flex-col items-center gap-2">
+            <div className="p-4 sm:p-5 rounded-3xl bg-white border border-border/80 shadow-md inline-flex flex-col items-center gap-2">
               <QRCodeSVG
                 value={publicCardUrl}
                 size={200}
@@ -480,6 +483,7 @@ export const DigitalCardTab = () => {
                 fgColor="#0F172A"
                 level="Q"
                 marginSize={1}
+                className="w-44 h-44 sm:w-[200px] sm:h-[200px]"
               />
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#1981FE]">
                 TAP OR SCAN
