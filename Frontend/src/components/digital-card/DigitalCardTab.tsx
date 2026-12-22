@@ -466,16 +466,16 @@ export const DigitalCardTab = () => {
 
       {/* QR Code Display & Download Dialog */}
       <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-3xl p-5 sm:p-6 text-center">
-          <DialogHeader className="text-center sm:text-center space-y-1.5">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-3xl p-5 sm:p-6 text-center overflow-hidden">
+          <DialogHeader className="text-center sm:text-center space-y-1.5 px-7">
             <DialogTitle className="text-lg font-bold tracking-tight">Your Card QR Code</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Scan with any phone camera to open your TapByWiseIN digital card.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col items-center gap-3.5 py-2">
-            <div className="p-4 sm:p-5 rounded-3xl bg-white border border-border/80 shadow-md inline-flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-3.5 py-2 w-full min-w-0">
+            <div className="p-4 sm:p-5 rounded-3xl bg-white border border-border/80 shadow-md inline-flex flex-col items-center gap-2 max-w-full">
               <QRCodeSVG
                 value={publicCardUrl}
                 size={200}
@@ -483,13 +483,13 @@ export const DigitalCardTab = () => {
                 fgColor="#0F172A"
                 level="Q"
                 marginSize={1}
-                className="w-44 h-44 sm:w-[200px] sm:h-[200px]"
+                className="w-40 h-40 sm:w-[200px] sm:h-[200px]"
               />
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#1981FE]">
                 TAP OR SCAN
               </span>
             </div>
-            <div className="max-w-full px-2 space-y-0.5">
+            <div className="w-full min-w-0 px-2 space-y-0.5">
               <p className="text-sm font-semibold text-foreground truncate">
                 {`${liveCardData.firstName || ''} ${liveCardData.lastName || ''}`.trim() || 'Your Digital Card'}
               </p>
@@ -497,12 +497,12 @@ export const DigitalCardTab = () => {
             </div>
           </div>
 
-          <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+          <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1 w-full min-w-0">
             <Button
               type="button"
               variant="outline"
               onClick={handleCopyLink}
-              className="flex-1 rounded-xl text-xs font-medium h-10 gap-1.5 border-border hover:bg-muted"
+              className="w-full sm:flex-1 rounded-xl text-xs font-medium h-10 gap-1.5 border-border hover:bg-muted"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy Link'}
@@ -510,7 +510,7 @@ export const DigitalCardTab = () => {
             <Button
               type="button"
               onClick={handleDownloadQr}
-              className="flex-1 rounded-xl text-xs h-10 gap-1.5 font-semibold shadow-sm"
+              className="w-full sm:flex-1 rounded-xl text-xs h-10 gap-1.5 font-semibold shadow-sm"
             >
               <Download className="w-3.5 h-3.5" />
               Download QR

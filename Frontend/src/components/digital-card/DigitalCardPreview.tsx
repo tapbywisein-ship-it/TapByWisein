@@ -217,8 +217,8 @@ export const DigitalCardPreview = ({
               </div>
 
               {/* Bottom Subtle Row */}
-              <div className={`${isLarge ? 'text-xs sm:text-sm' : 'text-[10px] sm:text-[11px]'} text-[#64748B] flex items-center justify-between pt-1`}>
-                <span className={`text-slate-600 font-semibold tracking-[0.16em] uppercase ${isLarge ? 'text-xs sm:text-[14px]' : 'text-[10px] sm:text-[11.5px]'} opacity-95`}>
+              <div className={`${isLarge ? 'text-xs sm:text-sm' : 'text-[10px] sm:text-[11px]'} text-[#64748B] flex items-center justify-between pt-1 min-w-0`}>
+                <span className={`text-slate-600 font-semibold tracking-[0.1em] sm:tracking-[0.16em] uppercase ${isLarge ? 'text-[10px] sm:text-[14px]' : 'text-[8.5px] sm:text-[11.5px]'} opacity-95 truncate`}>
                   Sanshi Network Tech Private Limited
                 </span>
               </div>
@@ -340,9 +340,9 @@ export const DigitalCardPreview = ({
             </div>
 
             {/* Bottom Row: Full Name & Profile Link */}
-            <div className="text-center w-full relative z-10">
-              <p className={`${isLarge ? 'text-sm sm:text-lg' : 'text-xs sm:text-sm'} font-bold text-[#0B1528] tracking-tight`}>{fullName}</p>
-              <p className={`${isLarge ? 'text-xs sm:text-sm mt-1' : 'text-[11px] sm:text-xs mt-0.5'} text-[#1981FE] font-mono font-medium`}>{displayUrl}</p>
+            <div className="text-center w-full min-w-0 px-2 relative z-10">
+              <p className={`${isLarge ? 'text-sm sm:text-lg' : 'text-xs sm:text-sm'} font-bold text-[#0B1528] tracking-tight truncate`}>{fullName}</p>
+              <p className={`${isLarge ? 'text-xs sm:text-sm mt-1' : 'text-[10px] sm:text-xs mt-0.5'} text-[#1981FE] font-mono font-medium truncate`}>{displayUrl}</p>
             </div>
           </div>
         </motion.div>
