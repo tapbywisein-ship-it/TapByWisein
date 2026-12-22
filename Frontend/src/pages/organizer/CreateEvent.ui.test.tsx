@@ -223,6 +223,26 @@ describe('CreateEvent - Event Type UI', () => {
     expect(mirror.textContent).toBe(' ');
   });
 
+  it('allows formatting About description with Heading and Bold controls and previewing', () => {
+    renderPage();
+
+    const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Schedule highlights' } });
+    textarea.setSelectionRange(9, 19);
+
+    fireEvent.click(screen.getByLabelText('Heading 1'));
+    expect(textarea.value).toBe('# Schedule highlights');
+
+    textarea.setSelectionRange(11, 21);
+    fireEvent.click(screen.getByLabelText('Bold'));
+    expect(textarea.value).toBe('# Schedule **highlights**');
+
+    fireEvent.click(screen.getByLabelText('Toggle description preview'));
+    const heading = screen.getByText('highlights').closest('h3');
+    expect(heading).toHaveTextContent('Schedule highlights');
+    expect(heading?.querySelector('strong')).toHaveTextContent('highlights');
+  });
+
   it('allows adding custom registration questions with multiple response formats', () => {
     renderPage();
 

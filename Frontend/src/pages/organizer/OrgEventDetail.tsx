@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Surface } from '@/components/Surface';
+import { FormattedDescription } from '@/components/FormattedDescription';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -410,7 +411,7 @@ const OrgEventDetail = () => {
         {/* Description */}
         <Surface>
           <h2 className="text-lg font-semibold text-foreground mb-3">Description</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{event.description}</p>
+          <FormattedDescription text={event.description} className="text-muted-foreground" />
         </Surface>
 
         {/* Attendees */}
