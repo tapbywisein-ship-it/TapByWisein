@@ -22,6 +22,8 @@ import { apiUpload } from '@/services/api';
 import { eventsService, type EventQuestionType } from '@/services/events.service';
 import type { EventEmailTemplatesMap } from '@/services/organizer.service';
 import { EventEmailTemplatesSection } from '@/components/EventEmailTemplatesSection';
+import { RichDescriptionEditor } from '@/components/RichDescriptionEditor';
+import { stripDescriptionFormatting } from '@/lib/formatDescription';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -723,7 +725,7 @@ const CreateEventPage = () => {
 
     // Backend requires a description (min 10 chars) — enforce it here too so the
     // user gets a clear message instead of a server-side validation error.
-    if (!form.description || form.description.trim().length < 10) {
+    if (!form.description || stripDescriptionFormatting(form.description).trim().length < 10) {
       toast.error('Description must be at least 10 characters.');
       return;
     }
@@ -889,7 +891,7 @@ const CreateEventPage = () => {
   // users can see what's left before they even click.
   const missingHints: string[] = [];
   if (form.title.trim().length < 3) missingHints.push('Event name (3+ chars)');
-  if (form.description.trim().length < 10) missingHints.push('Description (10+ chars)');
+  if (stripDescriptionFormatting(form.description).trim().length < 10) missingHints.push('Description (10+ chars)');
   if (!form.category) missingHints.push('Category');
   if (!form.startDate) missingHints.push('Start date');
   if (!form.endDate) missingHints.push('End date');
@@ -1092,15 +1094,15 @@ const CreateEventPage = () => {
             <div className="space-y-4">
 
               {/* Top row: Calendar dropdown + Visibility toggle */}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium premium-glass-chip focus:outline-none"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium premium-glass-chip focus:outline-none max-w-full min-w-0"
                     >
-                      <Calendar className={`w-3.5 h-3.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`} />
-                      <span>
+                      <Calendar className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`} />
+                      <span className="truncate">
                         {form.communityId && myCommunities?.find((c) => c.id === form.communityId)
                           ? `${myCommunities.find((c) => c.id === form.communityId)?.name} Calendar`
                           : 'Personal Calendar'}
@@ -1418,7 +1420,7 @@ const CreateEventPage = () => {
                       }
                     />
 
-                    {form.placeId ? (
+                    {form.placeId && form.country && form.state && form.city ? (
                       <div className={`p-3 rounded-lg text-xs space-y-1 ${isDark ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15' : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15'}`}>
                         <div className={isDark ? 'text-neutral-300' : 'text-neutral-700'}>
                           {[form.city, form.state, form.country].filter(Boolean).join(', ') || 'Location selected'}
@@ -1549,35 +1551,20 @@ const CreateEventPage = () => {
                   onClick={() => setDescExpanded((v) => !v)}
                   className={`w-full flex items-center gap-2.5 text-sm text-left font-medium ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}
                 >
-                  <span className={form.description ? (isDark ? 'text-white' : 'text-neutral-900 font-medium') : (isDark ? 'text-neutral-400' : 'text-neutral-500')}>
-                    {form.description ? form.description.slice(0, 60) + (form.description.length > 60 ? '…' : '') : 'Add Description'}
+                  <span className={`truncate ${form.description ? (isDark ? 'text-white' : 'text-neutral-900 font-medium') : (isDark ? 'text-neutral-400' : 'text-neutral-500')}`}>
+                    {(() => {
+                      const plain = stripDescriptionFormatting(form.description).replace(/\s+/g, ' ').trim();
+                      return plain ? plain.slice(0, 60) + (plain.length > 60 ? '…' : '') : 'Add Description';
+                    })()}
                   </span>
-                  <span className={`ml-auto text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>{descExpanded ? '▲' : '▼'}</span>
+                  <span className={`ml-auto shrink-0 text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>{descExpanded ? '▲' : '▼'}</span>
                 </button>
                 {descExpanded && (
-                  <div className="mt-3 grid">
-                    <div
-                      aria-hidden="true"
-                      className="col-start-1 row-start-1 w-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed border border-transparent rounded-lg min-h-[96px] whitespace-pre-wrap break-words invisible pointer-events-none select-none"
-                    >
-                      {form.description.endsWith('\n') ? `${form.description}\u200b` : form.description || ' '}
-                    </div>
-                    <textarea
-                      value={form.description}
-                      onChange={(e) => set('description', e.target.value)}
-                      placeholder="Tell attendees what to expect (schedule, prerequisites, networking)..."
-                      style={{
-                        minHeight: '96px',
-                        overflow: 'hidden',
-                        resize: 'none',
-                      }}
-                      className={`col-start-1 row-start-1 w-full h-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed rounded-lg focus:outline-none focus:border-primary/50 resize-none min-h-[96px] overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:!w-0 [&::-webkit-scrollbar]:!h-0 ${
-                        isDark
-                          ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-200 placeholder:text-neutral-500'
-                          : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-900 placeholder:text-neutral-400'
-                      }`}
-                    />
-                  </div>
+                  <RichDescriptionEditor
+                    value={form.description}
+                    onChange={(nextHtml) => set('description', nextHtml)}
+                    isDark={isDark}
+                  />
                 )}
               </div>
 

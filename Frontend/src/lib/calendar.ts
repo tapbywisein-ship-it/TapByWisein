@@ -1,3 +1,5 @@
+import { stripDescriptionFormatting } from '@/lib/formatDescription';
+
 export interface CalEvent {
   title: string;
   description?: string;
@@ -16,13 +18,17 @@ function icsEscape(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
+function plainDesc(desc?: string): string {
+  return desc ? stripDescriptionFormatting(desc) : '';
+}
+
 /** "Add to Google Calendar" prefilled-event URL. */
 export function googleCalUrl(e: CalEvent): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: e.title,
     dates: `${toUtcStamp(e.start)}/${toUtcStamp(e.end)}`,
-    details: [e.description, e.url].filter(Boolean).join('\n\n'),
+    details: [plainDesc(e.description), e.url].filter(Boolean).join('\n\n'),
     location: e.location ?? '',
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -38,7 +44,7 @@ export function outlookCalUrl(e: CalEvent): string {
     subject: e.title,
     startdt: startIso,
     enddt: endIso,
-    body: [e.description, e.url].filter(Boolean).join('\n\n'),
+    body: [plainDesc(e.description), e.url].filter(Boolean).join('\n\n'),
     location: e.location ?? '',
   });
   return `https://outlook.live.com/calendar/0/deeplink/compose?${params.toString()}`;
@@ -47,6 +53,7 @@ export function outlookCalUrl(e: CalEvent): string {
 /** RFC-5545 VCALENDAR text for Apple Calendar / Android / Outlook with 24h & 1h mobile alarms. */
 export function buildIcs(e: CalEvent): string {
   const uid = `${toUtcStamp(e.start)}-${Math.random().toString(36).slice(2)}@tapbywisein`;
+  const cleanDesc = plainDesc(e.description);
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -59,7 +66,7 @@ export function buildIcs(e: CalEvent): string {
     `DTSTART:${toUtcStamp(e.start)}`,
     `DTEND:${toUtcStamp(e.end)}`,
     `SUMMARY:${icsEscape(e.title)}`,
-    e.description ? `DESCRIPTION:${icsEscape([e.description, e.url].filter(Boolean).join('\n\n'))}` : '',
+    cleanDesc ? `DESCRIPTION:${icsEscape([cleanDesc, e.url].filter(Boolean).join('\n\n'))}` : '',
     e.location ? `LOCATION:${icsEscape(e.location)}` : '',
     e.url ? `URL:${e.url}` : '',
     /* ── 24-Hour Mobile Lockscreen Notification Alarm ── */

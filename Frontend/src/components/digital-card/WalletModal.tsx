@@ -63,7 +63,7 @@ export const WalletModal = ({ isOpen, onClose, type, cardData }: WalletModalProp
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md p-6 bg-card border border-border shadow-2xl rounded-2xl sm:rounded-3xl">
+      <DialogContent className="w-[calc(100vw-2rem)] sm:w-full max-w-md p-5 sm:p-6 bg-card border border-border shadow-2xl rounded-2xl sm:rounded-3xl">
         <DialogHeader className="text-left space-y-2">
           <div className="flex items-center gap-2.5">
             <div

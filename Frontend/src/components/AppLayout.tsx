@@ -158,38 +158,45 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
             </Link>
           )}
         </nav>
-        <div className="flex flex-col gap-1 pt-3 border-t border-border">
-          {/* Who's signed in. Profile is on the Dashboard header now, so this
-              is just the name, with Sign out always visible right under it. */}
-          <div className="flex items-center gap-3 px-3 py-2 text-sm text-foreground" title={user?.name || 'Account'}>
-            <div className="w-5 h-5 rounded-full overflow-hidden bg-muted flex items-center justify-center text-foreground text-xs font-semibold border border-border flex-shrink-0">
-              {user?.photoUrl ? (
-                <img src={user.photoUrl} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = user?.name?.[0]?.toUpperCase() || 'U'; }} />
-              ) : (
-                user?.name?.[0]?.toUpperCase() || 'U'
-              )}
-            </div>
-            <span className="whitespace-nowrap truncate opacity-0 group-hover:opacity-100 transition-opacity">{user?.name || 'Account'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSignOutOpen(true)}
-            title="Sign out"
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-destructive hover:bg-destructive/10 transition-colors w-full"
-          >
-            <LogOut className="w-5 h-5 flex-shrink-0" />
-            <span className="whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Sign out</span>
-          </button>
-          {/* TEMP MOVED: Sign out now lives in the bottom account menu */}
-          {/* <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign out"
-            className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          >
-            <LogOut className="w-5 h-5 flex-shrink-0" />
-            <span className="whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Sign out</span>
-          </button> */}
+        <div className="pt-3 border-t border-border mt-auto">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="Account menu"
+                title={user?.name || 'Account'}
+                className="w-full flex items-center gap-3 p-1.5 rounded-xl hover:bg-muted/80 transition-colors text-left outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <div className="w-9 h-9 rounded-full overflow-hidden bg-primary/20 flex items-center justify-center text-primary text-xs font-semibold border border-border flex-shrink-0 shadow-sm">
+                  {user?.photoUrl ? (
+                    <img src={user.photoUrl} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = user?.name?.[0]?.toUpperCase() || 'U'; }} />
+                  ) : (
+                    user?.name?.[0]?.toUpperCase() || 'U'
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <p className="text-sm font-semibold text-foreground truncate leading-tight">{user?.name || 'Account'}</p>
+                </div>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end" className="w-52 p-1.5 shadow-lg rounded-xl mb-1">
+              <DropdownMenuItem
+                onClick={() => navigate('/profile')}
+                className="cursor-pointer gap-2.5 py-2 px-2.5 rounded-lg text-foreground hover:bg-muted"
+              >
+                <UserIcon className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Profile</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="my-1" />
+              <DropdownMenuItem
+                onClick={() => setSignOutOpen(true)}
+                className="cursor-pointer gap-2.5 py-2 px-2.5 rounded-lg text-destructive focus:text-destructive focus:bg-destructive/10"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="text-sm font-medium">Sign out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
 
@@ -338,7 +345,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
         <div className="md:hidden fixed inset-0 z-[60]" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-0 bg-background/70 backdrop-blur-sm" aria-hidden />
           <div
-            className="absolute bottom-0 left-0 right-0 rounded-t-2xl border-t border-border bg-card shadow-card p-4"
+            className="absolute bottom-0 left-0 right-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-card p-4"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -372,6 +379,18 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
                   </Link>
                 );
               })}
+              <Link
+                to="/profile"
+                onClick={() => setMoreOpen(false)}
+                className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 px-2 text-center transition-colors ${
+                  location.pathname === '/profile'
+                    ? 'border-primary/40 bg-accent text-primary'
+                    : 'border-border text-muted-foreground hover:text-foreground hover:bg-muted'
+                }`}
+              >
+                <UserIcon className="w-5 h-5" />
+                <span className="text-[11px] font-medium leading-tight">Profile</span>
+              </Link>
             </div>
             <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
               <ThemeToggle />

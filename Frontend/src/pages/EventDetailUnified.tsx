@@ -41,6 +41,8 @@ import { formatINR } from '@/lib/currency';
 import { paymentsService, loadRazorpayScript, openRazorpayCheckout } from '@/services/payments.service';
 import { useHomePath } from '@/lib/useHomePath';
 import { EventQuestionsForm } from '@/components/EventQuestionsForm';
+import { FormattedDescription } from '@/components/FormattedDescription';
+import { stripDescriptionFormatting } from '@/lib/formatDescription';
 import { toAnswerList, unansweredRequired, type AnswerMap } from '@/lib/eventQuestions';
 
 /**
@@ -125,7 +127,7 @@ const EventDetailUnified = () => {
           '@context': 'https://schema.org',
           '@type': 'Event',
           name: event.title,
-          description: (event.description ?? '').slice(0, 500),
+          description: stripDescriptionFormatting(event.description ?? '').slice(0, 500),
           startDate: event.startDate,
           endDate: event.endDate,
           eventStatus: 'https://schema.org/EventScheduled',
@@ -158,7 +160,7 @@ const EventDetailUnified = () => {
       ? {
           title: event.title,
           description:
-            (event.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) ||
+            stripDescriptionFormatting(event.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) ||
             `${event.title} - a networking event on TapByWisein.`,
           canonical: `/e/${event.slug ?? event.id}`,
           image: event.coverImage ?? undefined,
@@ -919,9 +921,7 @@ const EventDetailUnified = () => {
           <h2 className="text-base font-semibold text-foreground mb-2">
             About this event
           </h2>
-          <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap">
-            {event.description}
-          </p>
+          <FormattedDescription text={event.description} className="text-foreground" />
         </Surface>
 
         {/* Location map — only for in-person events with somewhere to point at */}
