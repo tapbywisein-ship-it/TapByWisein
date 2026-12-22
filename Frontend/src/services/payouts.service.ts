@@ -20,10 +20,19 @@ export interface PayoutSummary {
 export interface RouteAccount {
   razorpayAccountId: string | null;
   razorpayAccountStatus: string | null;
+  payoutUpiId: string | null;
   payoutAccountName: string | null;
   payoutBankName: string | null;
   payoutAccountNumber: string | null;
   payoutIfsc: string | null;
+}
+
+export interface ManualPayoutInput {
+  payoutUpiId?: string;
+  payoutAccountName?: string;
+  payoutBankName?: string;
+  payoutAccountNumber?: string;
+  payoutIfsc?: string;
 }
 
 export interface RecentTransfer {
@@ -74,6 +83,13 @@ export const payoutsService = {
     return apiFetch<{ data: { status: string } }>(
       '/organizer/payouts/refresh-status',
       { method: 'POST' }
+    );
+  },
+
+  async saveManualAccount(input: ManualPayoutInput) {
+    return apiFetch<{ data: RouteAccount }>(
+      '/users/me/payout-account',
+      { method: 'PUT', body: JSON.stringify(input) }
     );
   },
 };

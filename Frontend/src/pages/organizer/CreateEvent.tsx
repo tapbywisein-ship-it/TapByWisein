@@ -379,7 +379,12 @@ const CreateEventPage = () => {
     enabled: isAuthenticated && (userRole === 'organizer' || userRole === 'admin'),
     staleTime: 5 * 60_000,
   });
-  const payoutReady = payoutData?.account?.razorpayAccountStatus === 'activated';
+  const payoutAccount = payoutData?.account;
+  const payoutReady = Boolean(
+    payoutAccount?.razorpayAccountStatus === 'activated' ||
+      payoutAccount?.payoutUpiId ||
+      (payoutAccount?.payoutAccountNumber && payoutAccount?.payoutIfsc)
+  );
 
   // ── Location cascade: country → state → city ────────────────────────────────
   // The geo dataset (7.7 MB of cities) loads as a separate async chunk on first
