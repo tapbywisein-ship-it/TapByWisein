@@ -1,6 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import {
   Share2,
   Download,
@@ -9,7 +17,6 @@ import {
   Copy,
   Check,
   Smartphone,
-  Eye,
   QrCode,
   ContactRound,
   X,
@@ -35,6 +42,8 @@ export const DigitalCardTab = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [walletType, setWalletType] = useState<'apple' | 'google' | null>(null);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const qrExportRef = useRef<HTMLDivElement>(null);
 
   const profile = profileData?.profile;
 
@@ -62,11 +71,8 @@ export const DigitalCardTab = () => {
     };
   }, [profile, profileData, user]);
 
-  const [liveCardData, setLiveCardData] = useState<DigitalCardData>(defaultCardData);
-
-  useMemo(() => {
-    setLiveCardData(defaultCardData);
-  }, [defaultCardData]);
+  const [editedCardData, setEditedCardData] = useState<DigitalCardData | null>(null);
+  const liveCardData = isEditing && editedCardData ? editedCardData : defaultCardData;
 
   // Card slug: use username if present, otherwise user's UUID
   const cardSlug = liveCardData.username || liveCardData.userId || user?.username || user?.id || '';
@@ -113,22 +119,27 @@ export const DigitalCardTab = () => {
   };
 
   const handleDownloadQr = () => {
-    const svg = document.querySelector('svg');
+    const svg = qrExportRef.current?.querySelector('svg');
     if (!svg) {
       toast.error('QR code not available');
       return;
     }
     const svgData = new XMLSerializer().serializeToString(svg);
+    const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     const img = new Image();
     img.onload = () => {
-      canvas.width = 400;
-      canvas.height = 400;
+      const size = 800;
+      const padding = 64;
+      canvas.width = size;
+      canvas.height = size;
       if (ctx) {
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, 400, 400);
-        ctx.drawImage(img, 25, 25, 350, 350);
+        ctx.fillRect(0, 0, size, size);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, padding, padding, size - padding * 2, size - padding * 2);
         const pngFile = canvas.toDataURL('image/png');
         const downloadLink = document.createElement('a');
         downloadLink.download = `${liveCardData.firstName || 'wisein'}-card-qr.png`;
@@ -136,8 +147,13 @@ export const DigitalCardTab = () => {
         downloadLink.click();
         toast.success('QR Code image downloaded!');
       }
+      URL.revokeObjectURL(url);
     };
-    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      toast.error('Could not generate QR code image');
+    };
+    img.src = url;
   };
 
   if (isLoading && !profile) {
@@ -250,42 +266,46 @@ export const DigitalCardTab = () => {
             />
 
             {/* Actions Panel below Card */}
-            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2 mt-6 pt-5 border-t border-border">
+            <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-6 pt-5 border-t border-border">
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleShare}
-                className="h-9 text-xs rounded-xl gap-1.5 border-border"
+                className="h-10 text-xs font-medium rounded-xl gap-1.5 border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
               >
                 <Share2 className="w-3.5 h-3.5 text-primary" />
                 Share
               </Button>
 
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleDownloadQr}
-                className="h-9 text-xs rounded-xl gap-1.5 border-border"
+                onClick={() => setQrModalOpen(true)}
+                className="h-10 text-xs font-medium rounded-xl gap-1.5 border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
               >
                 <QrCode className="w-3.5 h-3.5 text-primary" />
                 QR Code
               </Button>
 
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleDownloadVcard}
-                className="h-9 text-xs rounded-xl gap-1.5 border-border"
+                className="h-10 text-xs font-medium rounded-xl gap-1.5 border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
               >
                 <ContactRound className="w-3.5 h-3.5 text-primary" />
                 Save .VCF
               </Button>
 
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setPreviewModalOpen(true)}
-                className="h-9 text-xs rounded-xl gap-1.5 border-border"
+                className="h-10 text-xs font-medium rounded-xl gap-1.5 border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
               >
                 <Maximize2 className="w-3.5 h-3.5 text-primary" />
                 Preview
@@ -343,9 +363,9 @@ export const DigitalCardTab = () => {
         <div className={`space-y-4 ${isEditing ? 'lg:col-span-6' : 'hidden'}`}>
           <DigitalCardEditor
             initialData={defaultCardData}
-            onDataChange={(d) => setLiveCardData(d)}
-            onCancel={() => setIsEditing(false)}
-            onSaved={() => setIsEditing(false)}
+            onDataChange={(d) => setEditedCardData(d)}
+            onCancel={() => { setIsEditing(false); setEditedCardData(null); }}
+            onSaved={() => { setIsEditing(false); setEditedCardData(null); }}
           />
         </div>
       </div>
@@ -396,8 +416,9 @@ export const DigitalCardTab = () => {
               </div>
 
               {/* Action Toolbar on blurred backdrop */}
-              <div className="flex items-center gap-2 mt-4 p-2 bg-black/50 border border-white/20 rounded-2xl backdrop-blur-md shadow-2xl">
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-4 p-2 bg-black/55 border border-white/20 rounded-2xl backdrop-blur-md shadow-2xl">
                 <Button
+                  type="button"
                   size="sm"
                   onClick={handleShare}
                   className="h-9 px-4 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary/90 shadow-sm"
@@ -405,6 +426,7 @@ export const DigitalCardTab = () => {
                   <Share2 className="w-3.5 h-3.5 mr-1.5" /> Share
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleDownloadVcard}
@@ -413,6 +435,7 @@ export const DigitalCardTab = () => {
                   <ContactRound className="w-3.5 h-3.5 mr-1.5" /> Save Contact
                 </Button>
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
                   onClick={handleDownloadQr}
@@ -425,6 +448,72 @@ export const DigitalCardTab = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Dedicated offscreen QR SVG source used by handleDownloadQr so exports always match publicCardUrl */}
+      <div ref={qrExportRef} className="sr-only" aria-hidden="true">
+        <QRCodeSVG
+          value={publicCardUrl}
+          size={512}
+          bgColor="#ffffff"
+          fgColor="#0F172A"
+          level="Q"
+          marginSize={1}
+        />
+      </div>
+
+      {/* QR Code Display & Download Dialog */}
+      <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+        <DialogContent className="sm:max-w-sm rounded-3xl p-6 text-center">
+          <DialogHeader className="text-center sm:text-center space-y-1.5">
+            <DialogTitle className="text-lg font-bold tracking-tight">Your Card QR Code</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Scan with any phone camera to open your TapByWiseIN digital card.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col items-center gap-3.5 py-2">
+            <div className="p-5 rounded-3xl bg-white border border-border/80 shadow-md inline-flex flex-col items-center gap-2">
+              <QRCodeSVG
+                value={publicCardUrl}
+                size={200}
+                bgColor="#ffffff"
+                fgColor="#0F172A"
+                level="Q"
+                marginSize={1}
+              />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#1981FE]">
+                TAP OR SCAN
+              </span>
+            </div>
+            <div className="max-w-full px-2 space-y-0.5">
+              <p className="text-sm font-semibold text-foreground truncate">
+                {`${liveCardData.firstName || ''} ${liveCardData.lastName || ''}`.trim() || 'Your Digital Card'}
+              </p>
+              <p className="text-xs text-muted-foreground font-mono truncate">{displayUrl}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCopyLink}
+              className="flex-1 rounded-xl text-xs font-medium h-10 gap-1.5 border-border hover:bg-muted"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? 'Copied' : 'Copy Link'}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleDownloadQr}
+              className="flex-1 rounded-xl text-xs h-10 gap-1.5 font-semibold shadow-sm"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download QR
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

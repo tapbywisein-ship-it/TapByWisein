@@ -321,7 +321,10 @@ export const DigitalCardPreview = ({
             </div>
 
             {/* Central QR Code on Precision White Surface */}
-            <div className={`${isLarge ? 'p-4 sm:p-5 rounded-3xl' : 'p-3 rounded-2xl'} bg-white/95 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.18),0_0_0_1px_rgba(255,255,255,0.8)] border border-slate-200/80 flex flex-col items-center justify-center my-auto relative z-10`}>
+            <div
+              data-card-qr="true"
+              className={`${isLarge ? 'p-4 sm:p-5 rounded-3xl' : 'p-3 rounded-2xl'} bg-white/95 shadow-[0_10px_25px_-5px_rgba(15,23,42,0.18),0_0_0_1px_rgba(255,255,255,0.8)] border border-slate-200/80 flex flex-col items-center justify-center my-auto relative z-10`}
+            >
               <QRCodeSVG
                 value={publicUrl}
                 size={isLarge ? 145 : 100}
