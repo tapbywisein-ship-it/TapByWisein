@@ -181,66 +181,69 @@ describe('CreateEvent - Event Type UI', () => {
     expect(screen.getByText(/Fully allocated/i)).toBeInTheDocument();
   });
 
-  it('renders the About textarea with auto-resizing styles and no scrollbar', () => {
+  it('renders the About WYSIWYG editor with spellcheck disabled and no scrollbar', () => {
     renderPage();
 
-    const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
-    expect(textarea).toBeInTheDocument();
-    expect(textarea.className).toContain('overflow-hidden');
-    expect(textarea.className).toContain('min-h-[96px]');
-    expect(textarea.className).toContain('resize-none');
+    const editor = screen.getByLabelText('Event description') as HTMLDivElement;
+    expect(editor).toBeInTheDocument();
+    expect(editor.getAttribute('contenteditable')).toBe('true');
+    expect(editor.getAttribute('spellcheck')).toBe('false');
+    expect(editor.className).toContain('overflow-hidden');
+    expect(editor.className).toContain('min-h-[112px]');
   });
 
-  it('updates form description and handles typing into the About textarea', () => {
+  it('updates form description when typing into the About editor', () => {
     renderPage();
 
-    const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
-    const testText = 'Join us for an exciting deep-dive into fullstack development and open source networking.';
+    const editor = screen.getByLabelText('Event description') as HTMLDivElement;
+    editor.innerHTML = '<p>Join us for an exciting deep-dive into fullstack development.</p>';
+    fireEvent.input(editor);
 
-    fireEvent.change(textarea, { target: { value: testText } });
-    expect(textarea.value).toBe(testText);
-
-    // Also verify deleting text
-    fireEvent.change(textarea, { target: { value: '' } });
-    expect(textarea.value).toBe('');
+    expect(editor.textContent).toContain('Join us for an exciting deep-dive');
   });
 
-  it('renders a CSS-grid mirror for stable auto-resizing without JS height oscillation', () => {
+  it('allows formatting selected text with Heading, Bold, font size +/-, and font family controls', () => {
     renderPage();
 
-    const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
-    const mirror = textarea.parentElement?.querySelector('[aria-hidden="true"]') as HTMLDivElement;
-    expect(mirror).toBeInTheDocument();
+    const editor = screen.getByLabelText('Event description') as HTMLDivElement;
+    editor.textContent = 'Schedule highlights';
+    fireEvent.input(editor);
 
-    const longText = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}: Long event description content.`).join('\n');
-    fireEvent.change(textarea, { target: { value: longText } });
-    expect(textarea.value).toBe(longText);
-    expect(mirror.textContent).toBe(longText);
-    expect(textarea.style.height).toBe('');
+    const textNode = editor.firstChild!;
+    const sel = window.getSelection()!;
+    const selectWord = (start: number, end: number) => {
+      const range = document.createRange();
+      range.setStart(textNode, start);
+      range.setEnd(textNode, end);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    };
 
-    fireEvent.change(textarea, { target: { value: '' } });
-    expect(textarea.value).toBe('');
-    expect(mirror.textContent).toBe(' ');
-  });
-
-  it('allows formatting About description with Heading and Bold controls and previewing', () => {
-    renderPage();
-
-    const textarea = screen.getByPlaceholderText(/Tell attendees what to expect/i) as HTMLTextAreaElement;
-    fireEvent.change(textarea, { target: { value: 'Schedule highlights' } });
-    textarea.setSelectionRange(9, 19);
-
-    fireEvent.click(screen.getByLabelText('Heading 1'));
-    expect(textarea.value).toBe('# Schedule highlights');
-
-    textarea.setSelectionRange(11, 21);
+    // Bold selected text visually via <strong>
+    selectWord(9, 19);
     fireEvent.click(screen.getByLabelText('Bold'));
-    expect(textarea.value).toBe('# Schedule **highlights**');
+    expect(editor.querySelector('strong, b')?.textContent).toBe('highlights');
 
-    fireEvent.click(screen.getByLabelText('Toggle description preview'));
-    const heading = screen.getByText('highlights').closest('h3');
-    expect(heading).toHaveTextContent('Schedule highlights');
-    expect(heading?.querySelector('strong')).toHaveTextContent('highlights');
+    // Increase & decrease font size on selected text via + / -
+    const boldEl = editor.querySelector('strong, b')!;
+    const boldRange = document.createRange();
+    boldRange.selectNodeContents(boldEl);
+    sel.removeAllRanges();
+    sel.addRange(boldRange);
+
+    fireEvent.click(screen.getByLabelText('Increase font size'));
+    expect(editor.querySelector('span')?.style.fontSize).toBe('16px');
+
+    fireEvent.click(screen.getByLabelText('Decrease font size'));
+    expect(editor.querySelector('span')?.style.fontSize).toBe('14px');
+
+    // Change font family
+    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'serif' } });
+    expect(editor.querySelector('span')?.style.fontFamily).toContain('Instrument Serif');
+
+    // Toggle Heading 1
+    fireEvent.click(screen.getByLabelText('Heading 1'));
+    expect(editor.querySelector('h1')).toBeTruthy();
   });
 
   it('allows adding custom registration questions with multiple response formats', () => {

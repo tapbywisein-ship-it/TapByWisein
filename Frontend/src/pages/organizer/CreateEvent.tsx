@@ -22,13 +22,8 @@ import { apiUpload } from '@/services/api';
 import { eventsService, type EventQuestionType } from '@/services/events.service';
 import type { EventEmailTemplatesMap } from '@/services/organizer.service';
 import { EventEmailTemplatesSection } from '@/components/EventEmailTemplatesSection';
-import { FormattedDescription } from '@/components/FormattedDescription';
-import {
-  applyWrapFormat,
-  applyLinePrefix,
-  stripDescriptionFormatting,
-  type TextEditResult,
-} from '@/lib/formatDescription';
+import { RichDescriptionEditor } from '@/components/RichDescriptionEditor';
+import { stripDescriptionFormatting } from '@/lib/formatDescription';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -45,7 +40,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Calendar, Check, MapPin, Upload, X, Plus, Trash2, Shuffle, Globe, Building2, Loader2, AlertTriangle, ChevronDown, ChevronUp, Sparkles, Bold, Italic, Heading1, Heading2, List, Eye, Pencil,
+  Calendar, Check, MapPin, Upload, X, Plus, Trash2, Shuffle, Globe, Building2, Loader2, AlertTriangle, ChevronDown, ChevronUp, Sparkles,
 } from 'lucide-react';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -250,25 +245,6 @@ const CreateEventPage = () => {
   const [emailTemplates, setEmailTemplates] = useState<EventEmailTemplatesMap>({});
   // Open by default: description is required, so it shouldn't look optional.
   const [descExpanded, setDescExpanded] = useState(true);
-  const [descPreview, setDescPreview] = useState(false);
-  const descRef = useRef<HTMLTextAreaElement>(null);
-
-  const applyDescFormat = (fn: (text: string, start: number, end: number) => TextEditResult) => {
-    const el = descRef.current;
-    const current = form.description;
-    const start = el ? el.selectionStart : current.length;
-    const end = el ? el.selectionEnd : current.length;
-    const next = fn(current, start, end);
-    setDescPreview(false);
-    set('description', next.value);
-    requestAnimationFrame(() => {
-      const target = descRef.current;
-      if (target) {
-        target.focus();
-        target.setSelectionRange(next.selectionStart, next.selectionEnd);
-      }
-    });
-  };
 
   const [form, setForm] = useState<FormState>({
     title: '',
@@ -910,7 +886,7 @@ const CreateEventPage = () => {
   // users can see what's left before they even click.
   const missingHints: string[] = [];
   if (form.title.trim().length < 3) missingHints.push('Event name (3+ chars)');
-  if (form.description.trim().length < 10) missingHints.push('Description (10+ chars)');
+  if (stripDescriptionFormatting(form.description).trim().length < 10) missingHints.push('Description (10+ chars)');
   if (!form.category) missingHints.push('Category');
   if (!form.startDate) missingHints.push('Start date');
   if (!form.endDate) missingHints.push('End date');
@@ -1579,148 +1555,11 @@ const CreateEventPage = () => {
                   <span className={`ml-auto shrink-0 text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>{descExpanded ? '▲' : '▼'}</span>
                 </button>
                 {descExpanded && (
-                  <div className="mt-3 space-y-2">
-                    {/* Formatting Toolbar (Heading, Bold, Italic, Bullet List, Preview) */}
-                    <div
-                      className={`flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b ${
-                        isDark ? 'border-white/10' : 'border-neutral-200/80'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label="Heading 1"
-                          title="Heading 1"
-                          onClick={() => applyDescFormat((t, s, e) => applyLinePrefix(t, s, e, '# '))}
-                          className={`h-7 px-2 inline-flex items-center gap-1 rounded-md text-xs font-semibold transition-colors ${
-                            isDark
-                              ? 'text-neutral-200 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                          }`}
-                        >
-                          <Heading1 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Heading 2"
-                          title="Heading 2"
-                          onClick={() => applyDescFormat((t, s, e) => applyLinePrefix(t, s, e, '## '))}
-                          className={`h-7 px-2 inline-flex items-center gap-1 rounded-md text-xs font-semibold transition-colors ${
-                            isDark
-                              ? 'text-neutral-200 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                          }`}
-                        >
-                          <Heading2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Bold"
-                          title="Bold (Ctrl+B)"
-                          onClick={() => applyDescFormat((t, s, e) => applyWrapFormat(t, s, e, '**', 'bold text'))}
-                          className={`h-7 px-2 inline-flex items-center gap-1 rounded-md text-xs font-bold transition-colors ${
-                            isDark
-                              ? 'text-neutral-200 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                          }`}
-                        >
-                          <Bold className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Italic"
-                          title="Italic (Ctrl+I)"
-                          onClick={() => applyDescFormat((t, s, e) => applyWrapFormat(t, s, e, '*', 'italic text'))}
-                          className={`h-7 px-2 inline-flex items-center gap-1 rounded-md text-xs italic transition-colors ${
-                            isDark
-                              ? 'text-neutral-200 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                          }`}
-                        >
-                          <Italic className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Bullet list"
-                          title="Bullet list"
-                          onClick={() => applyDescFormat((t, s, e) => applyLinePrefix(t, s, e, '- '))}
-                          className={`h-7 px-2 inline-flex items-center gap-1 rounded-md text-xs transition-colors ${
-                            isDark
-                              ? 'text-neutral-200 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                          }`}
-                        >
-                          <List className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        aria-label="Toggle description preview"
-                        onClick={() => setDescPreview((v) => !v)}
-                        className={`h-7 px-2.5 inline-flex items-center gap-1 rounded-md text-[11px] font-medium transition-colors ${
-                          descPreview
-                            ? 'bg-primary text-primary-foreground'
-                            : isDark
-                              ? 'text-neutral-300 hover:bg-white/10 bg-white/5'
-                              : 'text-neutral-700 hover:bg-neutral-200/70 bg-neutral-100'
-                        }`}
-                      >
-                        {descPreview ? <Pencil className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                        <span>{descPreview ? 'Edit' : 'Preview'}</span>
-                      </button>
-                    </div>
-
-                    {descPreview ? (
-                      <div
-                        className={`w-full px-3 py-2.5 rounded-lg min-h-[96px] border ${
-                          isDark
-                            ? 'bg-zinc-900/90 border-white/15 text-neutral-200'
-                            : 'bg-white border-neutral-200 text-neutral-900'
-                        }`}
-                      >
-                        {form.description.trim() ? (
-                          <FormattedDescription text={form.description} />
-                        ) : (
-                          <p className="text-xs text-muted-foreground">Nothing to preview yet.</p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="grid min-w-0">
-                        <div
-                          aria-hidden="true"
-                          className="col-start-1 row-start-1 w-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed border border-transparent rounded-lg min-h-[96px] whitespace-pre-wrap break-words invisible pointer-events-none select-none"
-                        >
-                          {form.description.endsWith('\n') ? `${form.description}\u200b` : form.description || ' '}
-                        </div>
-                        <textarea
-                          ref={descRef}
-                          value={form.description}
-                          onChange={(e) => set('description', e.target.value)}
-                          onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
-                              e.preventDefault();
-                              applyDescFormat((t, s, end) => applyWrapFormat(t, s, end, '**', 'bold text'));
-                            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
-                              e.preventDefault();
-                              applyDescFormat((t, s, end) => applyWrapFormat(t, s, end, '*', 'italic text'));
-                            }
-                          }}
-                          placeholder="Tell attendees what to expect (schedule, prerequisites, networking)..."
-                          style={{
-                            minHeight: '96px',
-                            overflow: 'hidden',
-                            resize: 'none',
-                          }}
-                          className={`col-start-1 row-start-1 w-full h-full px-3 py-2.5 text-base sm:text-xs font-normal leading-relaxed rounded-lg focus:outline-none focus:border-primary/50 resize-none min-h-[96px] overflow-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:!w-0 [&::-webkit-scrollbar]:!h-0 ${
-                            isDark
-                              ? 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-200 placeholder:text-neutral-500'
-                              : 'bg-white dark:bg-zinc-900/90 border border-neutral-200 dark:border-white/15 text-neutral-900 placeholder:text-neutral-400'
-                          }`}
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <RichDescriptionEditor
+                    value={form.description}
+                    onChange={(nextHtml) => set('description', nextHtml)}
+                    isDark={isDark}
+                  />
                 )}
               </div>
 
