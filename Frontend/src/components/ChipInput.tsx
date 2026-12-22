@@ -8,8 +8,11 @@ interface ChipInputProps {
   placeholder?: string;
   /** Soft cap on number of chips. Extras are silently ignored. */
   max?: number;
-  /** Suggestions rendered as one-tap pills above the input. */
+  /** Suggestions rendered as one-tap pills below the input. */
   suggestions?: string[];
+  /** Optional normalizer/validator returning canonical value or null if invalid. */
+  validateTag?: (raw: string) => string | null;
+  invalidTagMessage?: string;
 }
 
 /**
@@ -22,17 +25,28 @@ export const ChipInput = ({
   placeholder,
   max = 20,
   suggestions = [],
+  validateTag,
+  invalidTagMessage = 'Please select a valid option from the suggestions.',
 }: ChipInputProps) => {
   const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
 
   const commit = (raw: string) => {
-    const v = raw.trim().replace(/,$/, '');
-    if (!v) return;
-    if (value.includes(v) || value.length >= max) {
-      setDraft('');
+    const cleaned = raw.trim().replace(/,$/, '').trim().replace(/\s+/g, ' ');
+    if (!cleaned) return;
+    const normalized = validateTag ? validateTag(cleaned) : cleaned;
+    if (!normalized) {
+      setError(invalidTagMessage);
       return;
     }
-    onChange([...value, v]);
+    const isDuplicate = value.some((item) => item.trim().toLowerCase() === normalized.toLowerCase());
+    if (isDuplicate || value.length >= max) {
+      setDraft('');
+      setError('');
+      return;
+    }
+    setError('');
+    onChange([...value, normalized]);
     setDraft('');
   };
 
@@ -44,6 +58,12 @@ export const ChipInput = ({
       onChange(value.slice(0, -1));
     }
   };
+
+  const q = draft.trim().toLowerCase();
+  const filteredSuggestions = suggestions
+    .filter((s) => !value.some((v) => v.trim().toLowerCase() === s.trim().toLowerCase()))
+    .filter((s) => !q || s.toLowerCase().includes(q))
+    .slice(0, 8);
 
   return (
     <div className="space-y-2">
@@ -66,28 +86,31 @@ export const ChipInput = ({
         ))}
         <Input
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (error) setError('');
+          }}
           onKeyDown={handleKey}
-          onBlur={() => draft && commit(draft)}
+          onBlur={() => {
+            if (draft.trim() && !validateTag) commit(draft);
+          }}
           placeholder={value.length === 0 ? placeholder : ''}
           className="h-7 flex-1 min-w-32 border-0 bg-transparent px-1 focus-visible:ring-0"
         />
       </div>
-      {suggestions.filter((s) => !value.includes(s)).length > 0 && (
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {filteredSuggestions.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {suggestions
-            .filter((s) => !value.includes(s))
-            .slice(0, 8)
-            .map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => commit(s)}
-                className="rounded-full border border-dashed border-border bg-card px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground"
-              >
-                + {s}
-              </button>
-            ))}
+          {filteredSuggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => commit(s)}
+              className="rounded-full border border-dashed border-border bg-card px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-foreground"
+            >
+              + {s}
+            </button>
+          ))}
         </div>
       )}
     </div>

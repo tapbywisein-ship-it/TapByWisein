@@ -13,6 +13,14 @@ import { PlanSection } from '@/components/PlanSection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { AvatarCropModal } from '@/components/AvatarCropModal';
 import { useMyProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useMyRegistrations } from '@/hooks/useEvents';
 import { useMyOrgEvents } from '@/hooks/useOrganizer';
@@ -20,6 +28,7 @@ import { useAppStore } from '@/store/appStore';
 import { apiUpload } from '@/services/api';
 import { profileService } from '@/services/profile.service';
 import { BIO_MIN_LENGTH_EXCLUSIVE } from '@/lib/profileCompletion';
+import { resolveValidSkill, suggestSkills } from '@/constants/skills';
 
 /** Social/website link fields — validated as URLs (backend requires a full URL). */
 const LINK_KEYS = ['linkedin', 'twitter', 'website', 'pitchUrl'] as const;
@@ -65,6 +74,7 @@ const ProfilePage = () => {
   const user = useAppStore((s) => s.user);
   const { data: profileData, isLoading: profileLoading } = useMyProfile();
   const updateMutation = useUpdateProfile();
+  const updateSilentMutation = useUpdateProfile({ silent: true });
   const { data: regsData } = useMyRegistrations(1, 5);
   const isOrganizer = user?.role === 'organizer';
   // Only fetch hosted events for organizers; attendees won't have any.
@@ -72,25 +82,37 @@ const ProfilePage = () => {
 
   const [editing, setEditing] = useState(false);
   const [orgDialogOpen, setOrgDialogOpen] = useState(false);
+  const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [draftSkills, setDraftSkills] = useState<string[]>([]);
+  const [draftInterests, setDraftInterests] = useState<string[]>([]);
+  const [draftLookingFor, setDraftLookingFor] = useState<string[]>([]);
+  const [draftOpenTo, setDraftOpenTo] = useState<string[]>([]);
   const [linkErrors, setLinkErrors] = useState<Record<string, string>>({});
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const onAvatarPick = async (file: File) => {
+  const onAvatarPick = (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error('Please pick an image file');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Avatar must be under 5 MB');
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Please pick an image under 10 MB');
       return;
     }
+    setAvatarLightboxOpen(false);
+    setCropFile(file);
+  };
+
+  const handleCroppedAvatarUpload = async (croppedFile: File) => {
     setUploadingAvatar(true);
     try {
-      const res = await apiUpload<{ data: { url: string } }>('/media/upload', file);
-      await updateMutation.mutateAsync({ avatar: res.data.url });
-      toast.success('Avatar updated');
+      const res = await apiUpload<{ data: { url: string } }>('/media/upload', croppedFile);
+      await updateSilentMutation.mutateAsync({ avatar: res.data.url });
+      setCropFile(null);
+      toast.success('Profile photo updated');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -165,6 +187,20 @@ const ProfilePage = () => {
       pitchStage: profile.pitchStage ?? '',
       pitchUrl: profile.pitchUrl ?? '',
     });
+    const seenSkills = new Set<string>();
+    const cleanedSkills = (profile.skills ?? [])
+      .map((s) => resolveValidSkill(s))
+      .filter((s): s is string => {
+        if (!s) return false;
+        const key = s.toLowerCase();
+        if (seenSkills.has(key)) return false;
+        seenSkills.add(key);
+        return true;
+      });
+    setDraftSkills(cleanedSkills);
+    setDraftInterests(profile.interests ?? []);
+    setDraftLookingFor(profile.lookingFor ?? []);
+    setDraftOpenTo(profile.openTo ?? []);
     setLinkErrors({});
     setEditing(true);
   };
@@ -201,6 +237,10 @@ const ProfilePage = () => {
       const digits = phoneRaw.replace(/\D/g, '');
       payload.phone = digits ? `+91${digits.slice(-10)}` : '';
     }
+    payload.skills = draftSkills;
+    payload.interests = draftInterests;
+    payload.lookingFor = draftLookingFor;
+    payload.openTo = draftOpenTo;
     await updateMutation.mutateAsync(payload as Parameters<typeof updateMutation.mutateAsync>[0]);
     setEditing(false);
   };
@@ -233,17 +273,25 @@ const ProfilePage = () => {
           <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
             {/* Avatar */}
             <div className="relative flex-shrink-0">
-              <div className="w-24 h-24 rounded-full bg-muted border border-border flex items-center justify-center text-foreground text-3xl font-semibold overflow-hidden">
-                {profile?.avatar ? (
+              {profile?.avatar ? (
+                <button
+                  type="button"
+                  onClick={() => setAvatarLightboxOpen(true)}
+                  aria-label="View profile image"
+                  title="View profile photo"
+                  className="w-24 h-24 rounded-full bg-muted border border-border flex items-center justify-center overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary group"
+                >
                   <img
                     src={profile.avatar}
-                    alt=""
-                    className="w-full h-full object-cover"
+                    alt={`${displayName}'s avatar`}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                   />
-                ) : (
-                  displayName[0]?.toUpperCase()
-                )}
-              </div>
+                </button>
+              ) : (
+                <div className="w-24 h-24 rounded-full bg-muted border border-border flex items-center justify-center text-foreground text-3xl font-semibold overflow-hidden">
+                  {displayName[0]?.toUpperCase()}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
@@ -269,6 +317,55 @@ const ProfilePage = () => {
                 }}
               />
             </div>
+
+            {/* Profile Photo Lightbox */}
+            <Dialog open={avatarLightboxOpen} onOpenChange={setAvatarLightboxOpen}>
+              <DialogContent className="w-[calc(100vw-2rem)] max-w-md rounded-3xl p-5 sm:p-6">
+                <DialogHeader className="text-center sm:text-center px-7">
+                  <DialogTitle className="text-base sm:text-lg font-semibold truncate">{displayName}</DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground">
+                    Profile photo
+                  </DialogDescription>
+                </DialogHeader>
+                {profile?.avatar && (
+                  <div className="flex justify-center py-2">
+                    <img
+                      src={profile.avatar}
+                      alt={`${displayName}'s profile photo`}
+                      className="max-h-[60dvh] w-auto max-w-full rounded-2xl object-contain border border-border bg-muted/20"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setAvatarLightboxOpen(false)}
+                    className="w-full sm:flex-1 h-10 rounded-xl"
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setAvatarLightboxOpen(false);
+                      avatarInputRef.current?.click();
+                    }}
+                    className="w-full sm:flex-1 h-10 rounded-xl gap-1.5"
+                  >
+                    <Camera className="w-4 h-4" /> Change photo
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            {/* Interactive Circular Grid Cropper */}
+            <AvatarCropModal
+              file={cropFile}
+              saving={uploadingAvatar}
+              onCancel={() => setCropFile(null)}
+              onConfirm={handleCroppedAvatarUpload}
+            />
 
             {/* Identity */}
             <div className="flex-1 min-w-0 space-y-1.5">
@@ -597,21 +694,24 @@ const ProfilePage = () => {
         <TagListSurface
           title="Skills"
           editing={editing}
-          values={profile?.skills ?? []}
-          onChange={(next) => updateMutation.mutate({ skills: next })}
+          values={editing ? draftSkills : (profile?.skills ?? [])}
+          onChange={setDraftSkills}
+          validateTag={resolveValidSkill}
+          invalidTagMessage="Please enter a recognized skill or pick one from the suggestions (names and non-skill words aren't accepted)."
+          getSuggestions={suggestSkills}
         />
         <TagListSurface
           title="Interests"
           editing={editing}
-          values={profile?.interests ?? []}
-          onChange={(next) => updateMutation.mutate({ interests: next })}
+          values={editing ? draftInterests : (profile?.interests ?? [])}
+          onChange={setDraftInterests}
           chipClass="chip-primary"
         />
         <TagListSurface
           title="Looking for"
           editing={editing}
-          values={profile?.lookingFor ?? []}
-          onChange={(next) => updateMutation.mutate({ lookingFor: next })}
+          values={editing ? draftLookingFor : (profile?.lookingFor ?? [])}
+          onChange={setDraftLookingFor}
           maxItems={10}
         />
 
@@ -717,7 +817,8 @@ const ProfilePage = () => {
             </p>
             <div className="flex flex-wrap gap-2">
               {OPEN_TO_OPTIONS.map(({ value, label }) => {
-                const active = (profile?.openTo ?? []).includes(value);
+                const sourceList = editing ? draftOpenTo : (profile?.openTo ?? []);
+                const active = sourceList.includes(value);
                 if (!editing) {
                   return active ? (
                     <span key={value} className="chip-primary">{label}</span>
@@ -728,11 +829,10 @@ const ProfilePage = () => {
                     key={value}
                     type="button"
                     onClick={() => {
-                      const current = profile?.openTo ?? [];
                       const next = active
-                        ? current.filter((v) => v !== value)
-                        : [...current, value];
-                      updateMutation.mutate({ openTo: next });
+                        ? draftOpenTo.filter((v) => v !== value)
+                        : [...draftOpenTo, value];
+                      setDraftOpenTo(next);
                     }}
                     className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                       active
@@ -749,9 +849,9 @@ const ProfilePage = () => {
         )}
 
         {/* Save / Cancel — anchored at the bottom so the whole form can be
-            reviewed before saving. Sticky so it stays reachable while scrolling. */}
+            reviewed before saving. Sticky above mobile bottom nav so it's always reachable. */}
         {editing && (
-          <div className="sticky bottom-4 z-10">
+          <div className="sticky bottom-20 md:bottom-4 z-20">
             <Surface className="flex items-center justify-end gap-2 shadow-card">
               <Button
                 variant="outline"
@@ -921,38 +1021,63 @@ type TagListSurfaceProps = {
   chipClass?: string;
   /** Max number of tags allowed (backend caps skills/interests at 20, looking-for at 10). */
   maxItems?: number;
+  /** Optional normalizer/validator returning canonical tag or null if invalid. */
+  validateTag?: (raw: string) => string | null;
+  invalidTagMessage?: string;
+  /** Optional typeahead suggestion provider. */
+  getSuggestions?: (query: string, existing: string[], limit?: number) => string[];
 };
 
-function TagListSurface({ title, editing, values, onChange, chipClass = 'chip', maxItems = 20 }: TagListSurfaceProps) {
+function TagListSurface({
+  title,
+  editing,
+  values,
+  onChange,
+  chipClass = 'chip',
+  maxItems = 20,
+  validateTag,
+  invalidTagMessage,
+  getSuggestions,
+}: TagListSurfaceProps) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const singular = title.toLowerCase().replace(/s$/, '');
+  const article = /^[aeiou]/i.test(singular) ? 'an' : 'a';
 
   if (!editing && values.length === 0) return null;
 
-  const addTag = () => {
-    const v = draft.trim();
+  const commitValue = (rawInput: string) => {
+    const v = rawInput.trim().replace(/\s+/g, ' ');
     if (!v) return;
-    // Validate inline here, at the section — before onChange fires a save the
-    // backend would reject with a generic toast.
     if (v.length > MAX_TAG_LEN) {
       setError(`Keep each ${singular} under ${MAX_TAG_LEN} characters (${v.length}/${MAX_TAG_LEN}).`);
+      return;
+    }
+    const normalized = validateTag ? validateTag(v) : v;
+    if (!normalized) {
+      setError(invalidTagMessage ?? `Please enter a valid ${singular}.`);
+      return;
+    }
+    const existing = values.find((t) => t.trim().toLowerCase() === normalized.toLowerCase());
+    if (existing) {
+      setError(`"${existing}" is already added.`);
+      setDraft('');
       return;
     }
     if (values.length >= maxItems) {
       setError(`You can add up to ${maxItems} ${title.toLowerCase()}.`);
       return;
     }
-    if (values.includes(v)) {
-      setDraft('');
-      return;
-    }
     setError('');
-    onChange([...values, v]);
+    onChange([...values, normalized]);
     setDraft('');
   };
 
+  const addTag = () => commitValue(draft);
+
   const removeTag = (tag: string) => onChange(values.filter((t) => t !== tag));
+
+  const suggestions = editing && getSuggestions ? getSuggestions(draft, values, 8) : [];
 
   return (
     <Surface>
@@ -992,15 +1117,29 @@ function TagListSurface({ title, editing, values, onChange, chipClass = 'chip', 
                   addTag();
                 }
               }}
-              placeholder={`Add a ${singular}…`}
+              placeholder={`Add ${article} ${singular}…`}
               aria-invalid={Boolean(error)}
-              className={error ? 'border-red-500 focus-visible:ring-red-500' : ''}
+              className={`min-w-0 flex-1 text-base sm:text-sm ${error ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
             />
-            <Button size="sm" variant="outline" onClick={addTag} disabled={!draft.trim()}>
+            <Button type="button" size="sm" variant="outline" onClick={addTag} disabled={!draft.trim()} className="shrink-0">
               Add
             </Button>
           </div>
           {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => commitValue(s)}
+                  className="rounded-full border border-dashed border-border bg-background px-2.5 py-1 text-xs text-muted-foreground hover:border-primary hover:text-foreground transition-colors"
+                >
+                  + {s}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </Surface>

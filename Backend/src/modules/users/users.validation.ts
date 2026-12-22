@@ -1,5 +1,19 @@
 import { z } from 'zod';
 
+function dedupeTags(items: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of items) {
+    const cleaned = raw.trim().replace(/\s+/g, ' ');
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
 export const updateProfileSchema = z.object({
   firstName: z.string().min(2).max(50).trim().optional(),
   lastName: z.string().min(2).max(50).trim().optional(),
@@ -15,14 +29,16 @@ export const updateProfileSchema = z.object({
   position: z.string().max(100).trim().optional(),
   location: z.string().max(100).trim().optional(),
   avatar: z.string().url('Avatar must be a valid URL').optional(),
-  skills: z.array(z.string().max(50).trim()).max(20, 'You can add up to 20 skills').optional(),
+  skills: z.array(z.string().max(50).trim()).max(20, 'You can add up to 20 skills').transform(dedupeTags).optional(),
   interests: z
     .array(z.string().max(50).trim())
     .max(20, 'You can add up to 20 interests')
+    .transform(dedupeTags)
     .optional(),
   lookingFor: z
     .array(z.string().max(50).trim())
     .max(10, 'You can add up to 10 looking-for items')
+    .transform(dedupeTags)
     .optional(),
   openTo: z
     .array(z.enum(['HIRING', 'INVESTING', 'COFOUNDER', 'MENTORING']))
