@@ -448,12 +448,31 @@ export class PaymentsService {
     }
 
     // Idempotent: re-verify of an already-paid purchase just re-returns the card.
-    if (purchase.status !== 'PAID') {
+    if (purchase.status === 'PAID') {
+      const founderCardsService = (await import('@modules/founder-cards/founder-cards.service'))
+        .default;
+      const card = await founderCardsService.autoIssueCard(userId);
+      return { ok: true, card };
+    }
+
+    // Trust-but-verify: confirm Razorpay actually captured the payment before
+    // issuing a card (a valid signature can exist for an authorized-only payment
+    // that later fails or is auto-refunded).
+    const captured = await this.isPaymentCaptured(razorpayPaymentId);
+    if (!captured) {
       await prisma.cardPurchase.update({
         where: { id: purchase.id },
-        data: { status: 'PAID', razorpayPaymentId, razorpaySignature },
+        data: { status: 'FAILED', razorpayPaymentId, razorpaySignature },
       });
+      throw new BadRequestError(
+        'Payment could not be confirmed. If money was debited, it will be refunded automatically within 5–7 business days.'
+      );
     }
+
+    await prisma.cardPurchase.update({
+      where: { id: purchase.id },
+      data: { status: 'PAID', razorpayPaymentId, razorpaySignature },
+    });
 
     const founderCardsService = (await import('@modules/founder-cards/founder-cards.service'))
       .default;
@@ -620,6 +639,54 @@ export class PaymentsService {
         return;
       }
 
+      // ── Payment failed ──────────────────────────────────────────────────────
+      if (eventType === 'payment.failed') {
+        const entity =
+          (payload as { payload?: { payment?: { entity?: Record<string, unknown> } } }).payload
+            ?.payment?.entity ?? {};
+        const orderId = entity.order_id as string | undefined;
+        const paymentId = entity.id as string | undefined;
+        if (!orderId) return;
+
+        await prisma.payment.updateMany({
+          where: { razorpayOrderId: orderId, status: 'CREATED' },
+          data: { status: 'FAILED', ...(paymentId ? { razorpayPaymentId: paymentId } : {}) },
+        });
+        await prisma.cardPurchase.updateMany({
+          where: { razorpayOrderId: orderId, status: 'CREATED' },
+          data: { status: 'FAILED', ...(paymentId ? { razorpayPaymentId: paymentId } : {}) },
+        });
+        return;
+      }
+
+      // ── Refund processed (e.g. initiated from Razorpay Dashboard) ───────────
+      if (eventType === 'refund.processed') {
+        const refundEntity =
+          (payload as { payload?: { refund?: { entity?: Record<string, unknown> } } }).payload
+            ?.refund?.entity ?? {};
+        const paymentId = refundEntity.payment_id as string | undefined;
+        if (!paymentId) return;
+
+        const existingPayment = await prisma.payment.findFirst({
+          where: { razorpayPaymentId: paymentId, status: 'PAID' },
+        });
+        if (!existingPayment) return;
+
+        await prisma.payment.update({
+          where: { id: existingPayment.id },
+          data: { status: 'REFUNDED' },
+        });
+        if (existingPayment.registrationId) {
+          await prisma.eventRegistration
+            .update({
+              where: { id: existingPayment.registrationId },
+              data: { paymentStatus: 'REFUNDED' },
+            })
+            .catch(() => {});
+        }
+        return;
+      }
+
       if (eventType !== 'payment.captured' && eventType !== 'order.paid') return;
 
       const entity =
@@ -635,8 +702,10 @@ export class PaymentsService {
         // ── Ticket payment ────────────────────────────────────────────────────
         if (payment.status === 'PAID') return;
 
+        // Allow CREATED or FAILED -> PAID (a user can retry payment on the same
+        // Razorpay order after an earlier attempt fails).
         const claim = await prisma.payment.updateMany({
-          where: { id: payment.id, status: 'CREATED' },
+          where: { id: payment.id, status: { in: ['CREATED', 'FAILED'] } },
           data: { status: 'PAID', razorpayPaymentId: paymentId },
         });
         if (claim.count === 0) return;
@@ -692,7 +761,7 @@ export class PaymentsService {
       if (!purchase || purchase.status === 'PAID') return;
 
       const cardClaim = await prisma.cardPurchase.updateMany({
-        where: { id: purchase.id, status: 'CREATED' },
+        where: { id: purchase.id, status: { in: ['CREATED', 'FAILED'] } },
         data: { status: 'PAID', razorpayPaymentId: paymentId },
       });
       if (cardClaim.count === 0) return;
