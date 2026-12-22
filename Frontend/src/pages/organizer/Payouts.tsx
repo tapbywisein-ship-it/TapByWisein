@@ -3,24 +3,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Wallet, Clock, CheckCircle2, Percent, ChevronRight, ChevronDown,
-  Building2, AlertCircle, RefreshCw, Info, ArrowRight, X,
+  Wallet, Clock, CheckCircle2, Percent, ChevronRight,
+  Building2, AlertCircle, RefreshCw, Info, ArrowRight, X, Pencil,
 } from 'lucide-react';
 import { OrganizerLayout } from '@/components/OrganizerLayout';
 import { Surface } from '@/components/Surface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { payoutsService, type OnboardingInput } from '@/services/payouts.service';
+import { payoutsService, type ManualPayoutInput } from '@/services/payouts.service';
 import { formatAmount } from '@/lib/currency';
-
-const INDIAN_STATES = [
-  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat',
-  'Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh',
-  'Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab',
-  'Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand',
-  'West Bengal','Delhi','Jammu & Kashmir','Ladakh','Chandigarh','Puducherry',
-];
 
 const STATUS_META: Record<string, { label: string; color: string; description: string }> = {
   created:   { label: 'Pending KYC',  color: 'text-amber-600',   description: 'Razorpay is reviewing your details. This takes 2–5 business days.' },
@@ -34,10 +26,18 @@ const TRANSFER_STATUS: Record<string, { label: string; color: string }> = {
   failed:    { label: 'Failed',      color: 'text-red-500' },
 };
 
-const emptyForm: OnboardingInput = {
-  legalBusinessName: '', pan: '', contactName: '', contactEmail: '',
-  contactPhone: '', street: '', city: '', state: '', postalCode: '',
-  beneficiaryName: '', accountNumber: '', ifscCode: '',
+const emptyForm: ManualPayoutInput = {
+  payoutAccountName: '',
+  payoutBankName: '',
+  payoutAccountNumber: '',
+  payoutIfsc: '',
+  payoutUpiId: '',
+};
+
+const maskAccountNumber = (num: string): string => {
+  const clean = num.trim();
+  if (clean.length <= 4) return clean;
+  return `${'•'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
 };
 
 const Payouts = () => {
@@ -50,13 +50,20 @@ const Payouts = () => {
   });
 
   const [showForm, setShowForm]     = useState(false);
-  const [form, setForm]             = useState<OnboardingInput>(emptyForm);
-  const [formErrors, setFormErrors] = useState<Partial<Record<keyof OnboardingInput, string>>>({});
+  const [form, setForm]             = useState<ManualPayoutInput>(emptyForm);
+  const [formErrors, setFormErrors] = useState<Partial<Record<keyof ManualPayoutInput, string>>>({});
 
-  const onboard = useMutation({
-    mutationFn: () => payoutsService.onboard(form),
+  const saveAccount = useMutation({
+    mutationFn: () =>
+      payoutsService.saveManualAccount({
+        payoutAccountName: form.payoutAccountName?.trim() || '',
+        payoutBankName: form.payoutBankName?.trim() || '',
+        payoutAccountNumber: form.payoutAccountNumber?.trim() || '',
+        payoutIfsc: form.payoutIfsc?.trim().toUpperCase() || '',
+        payoutUpiId: form.payoutUpiId?.trim() || '',
+      }),
     onSuccess: () => {
-      toast.success('Account created, pending KYC verification from Razorpay');
+      toast.success('Payout account details saved');
       setShowForm(false);
       qc.invalidateQueries({ queryKey: ['organizer', 'payouts', 'account'] });
     },
@@ -72,25 +79,46 @@ const Payouts = () => {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const set = (field: keyof OnboardingInput, value: string) => {
+  const set = (field: keyof ManualPayoutInput, value: string) => {
     setForm((f) => ({ ...f, [field]: value }));
     if (formErrors[field]) setFormErrors((e) => { const n = { ...e }; delete n[field]; return n; });
   };
 
+  const openForm = () => {
+    const acc = data?.account;
+    setForm({
+      payoutAccountName: acc?.payoutAccountName ?? '',
+      payoutBankName: acc?.payoutBankName ?? '',
+      payoutAccountNumber: acc?.payoutAccountNumber ?? '',
+      payoutIfsc: acc?.payoutIfsc ?? '',
+      payoutUpiId: acc?.payoutUpiId ?? '',
+    });
+    setFormErrors({});
+    setShowForm(true);
+  };
+
   const validate = (): boolean => {
-    const e: Partial<Record<keyof OnboardingInput, string>> = {};
-    if (!form.legalBusinessName.trim()) e.legalBusinessName = 'Required';
-    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(form.pan)) e.pan = 'Enter a valid 10-char PAN';
-    if (!form.contactName.trim()) e.contactName = 'Required';
-    if (!form.contactEmail.includes('@')) e.contactEmail = 'Enter a valid email';
-    if (!/^[6-9]\d{9}$/.test(form.contactPhone)) e.contactPhone = 'Enter a valid 10-digit mobile';
-    if (!form.street.trim()) e.street = 'Required';
-    if (!form.city.trim()) e.city = 'Required';
-    if (!form.state) e.state = 'Required';
-    if (!/^\d{6}$/.test(form.postalCode)) e.postalCode = '6-digit PIN required';
-    if (!form.beneficiaryName.trim()) e.beneficiaryName = 'Required';
-    if (!form.accountNumber.trim()) e.accountNumber = 'Required';
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(form.ifscCode)) e.ifscCode = 'Enter a valid IFSC code';
+    const e: Partial<Record<keyof ManualPayoutInput, string>> = {};
+    const upi = (form.payoutUpiId ?? '').trim();
+    const accName = (form.payoutAccountName ?? '').trim();
+    const accNum = (form.payoutAccountNumber ?? '').trim();
+    const ifsc = (form.payoutIfsc ?? '').trim().toUpperCase();
+
+    const hasAnyBankField = Boolean(accName || accNum || ifsc || (form.payoutBankName ?? '').trim());
+    if (!upi && !hasAnyBankField) {
+      e.payoutAccountNumber = 'Enter your bank account details or a UPI ID';
+    }
+
+    if (hasAnyBankField) {
+      if (!accName) e.payoutAccountName = 'Required';
+      if (!accNum) e.payoutAccountNumber = 'Required';
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) e.payoutIfsc = 'Enter a valid IFSC code';
+    }
+
+    if (upi && !/^[\w.-]+@[\w.-]+$/.test(upi)) {
+      e.payoutUpiId = 'Enter a valid UPI ID (e.g. name@okaxis)';
+    }
+
     setFormErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -98,6 +126,9 @@ const Payouts = () => {
   const account  = data?.account;
   const summary  = data?.summary;
   const transfers = data?.recentTransfers ?? [];
+  const hasSavedPayout = Boolean(
+    account?.payoutUpiId || (account?.payoutAccountNumber && account?.payoutIfsc)
+  );
   const statusMeta = account?.razorpayAccountStatus
     ? STATUS_META[account.razorpayAccountStatus] ?? STATUS_META.created
     : null;
@@ -108,7 +139,7 @@ const Payouts = () => {
         <div>
           <h1 className="text-3xl font-semibold text-foreground">Payouts</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Automated via Razorpay Route, your share is transferred instantly when a ticket is sold.
+            Save your bank account or UPI ID to receive ticket payouts (95% of every ticket sale).
           </p>
         </div>
 
@@ -143,50 +174,81 @@ const Payouts = () => {
           </div>
         )}
 
-        {/* Route account status */}
+        {/* Payout Account (Bank / UPI) */}
         <Surface>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-muted-foreground" />
-              <h2 className="text-base font-semibold text-foreground">Razorpay Route Account</h2>
+              <h2 className="text-base font-semibold text-foreground">Payout Account</h2>
             </div>
-            {account?.razorpayAccountId && (
-              <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-                <RefreshCw className={`w-3.5 h-3.5 mr-1 ${refresh.isPending ? 'animate-spin' : ''}`} />
-                Refresh status
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {account?.razorpayAccountId && (
+                <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+                  <RefreshCw className={`w-3.5 h-3.5 mr-1 ${refresh.isPending ? 'animate-spin' : ''}`} />
+                  Refresh status
+                </Button>
+              )}
+              {hasSavedPayout && (
+                <Button size="sm" variant="outline" onClick={openForm}>
+                  <Pencil className="w-3.5 h-3.5 mr-1.5" /> Edit details
+                </Button>
+              )}
+            </div>
           </div>
 
-          {!account?.razorpayAccountId ? (
+          {!hasSavedPayout && !account?.razorpayAccountId ? (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-xl bg-primary/5 border border-primary/20 px-4 py-3">
                 <Info className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                 <div className="text-sm text-foreground">
-                  <p className="font-medium">Set up automated payouts</p>
+                  <p className="font-medium">Add your bank account or UPI ID</p>
                   <p className="text-muted-foreground text-xs mt-0.5">
-                    Connect a Razorpay Route account. Once verified, <strong>95% of every ticket sale</strong> is automatically transferred to your bank, no manual requests needed.
+                    Save your bank or UPI details so we can settle <strong>95% of every ticket sale</strong> to your account (5% platform fee).
                   </p>
                 </div>
               </div>
-              <Button onClick={() => setShowForm(true)} className="w-full sm:w-auto">
+              <Button onClick={openForm} className="w-full sm:w-auto">
                 <ArrowRight className="w-4 h-4 mr-2" /> Connect bank account
               </Button>
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <span className={`w-2 h-2 rounded-full ${account.razorpayAccountStatus === 'activated' ? 'bg-emerald-500' : account.razorpayAccountStatus === 'suspended' ? 'bg-red-500' : 'bg-amber-400'}`} />
-                <span className={`text-sm font-semibold ${statusMeta?.color ?? 'text-foreground'}`}>{statusMeta?.label}</span>
-                <span className="text-xs font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{account.razorpayAccountId}</span>
-              </div>
-              {statusMeta && (
-                <p className="text-xs text-muted-foreground">{statusMeta.description}</p>
+              {hasSavedPayout && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  {account?.payoutAccountNumber && (
+                    <div className="rounded-lg border border-border/60 bg-muted/30 px-3.5 py-2.5">
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Bank Account</p>
+                      <p className="font-medium text-foreground mt-0.5">
+                        {account.payoutAccountName || '—'}
+                      </p>
+                      <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                        {maskAccountNumber(account.payoutAccountNumber)}
+                        {account.payoutIfsc ? ` · ${account.payoutIfsc}` : ''}
+                      </p>
+                      {account.payoutBankName && (
+                        <p className="text-xs text-muted-foreground">{account.payoutBankName}</p>
+                      )}
+                    </div>
+                  )}
+                  {account?.payoutUpiId && (
+                    <div className="rounded-lg border border-border/60 bg-muted/30 px-3.5 py-2.5">
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">UPI ID</p>
+                      <p className="font-mono font-medium text-foreground mt-0.5">{account.payoutUpiId}</p>
+                    </div>
+                  )}
+                </div>
               )}
-              {account.razorpayAccountStatus === 'activated' && (
-                <div className="flex items-center gap-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
-                  Automatic split is live: 95% goes to your bank, 5% stays on the platform.
+
+              <div className="flex items-center gap-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                Payout details saved. Ticket earnings (95% share) are settled directly to this account.
+              </div>
+
+              {account?.razorpayAccountId && statusMeta && (
+                <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                  <span className={`w-2 h-2 rounded-full ${account.razorpayAccountStatus === 'activated' ? 'bg-emerald-500' : account.razorpayAccountStatus === 'suspended' ? 'bg-red-500' : 'bg-amber-400'}`} />
+                  <span className={`font-medium ${statusMeta.color}`}>Route: {statusMeta.label}</span>
+                  <span className="font-mono bg-muted px-1.5 py-0.5 rounded">{account.razorpayAccountId}</span>
                 </div>
               )}
             </div>
@@ -251,7 +313,7 @@ const Payouts = () => {
         )}
       </div>
 
-      {/* Onboarding modal */}
+      {/* Bank / UPI modal */}
       <AnimatePresence>
         {showForm && (
           <motion.div
@@ -270,94 +332,77 @@ const Payouts = () => {
               <Surface className="space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="font-semibold text-foreground">Connect Razorpay Route Account</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Details used for KYC verification by Razorpay</p>
+                    <p className="font-semibold text-foreground">Payout Bank &amp; UPI Details</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Provide your bank account, UPI ID, or both</p>
                   </div>
                   <button onClick={() => setShowForm(false)} className="text-muted-foreground hover:text-foreground">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* Business details */}
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Business Details</p>
-                  <div className="grid grid-cols-1 gap-3">
-                    <Field label="Legal business / full name *" error={formErrors.legalBusinessName}>
-                      <Input value={form.legalBusinessName} onChange={(e) => set('legalBusinessName', e.target.value)} placeholder="As per PAN card" />
-                    </Field>
-                    <Field label="PAN number *" error={formErrors.pan}>
-                      <Input value={form.pan} onChange={(e) => set('pan', e.target.value.toUpperCase())} maxLength={10} placeholder="ABCDE1234F" className="font-mono uppercase" />
-                    </Field>
-                  </div>
-                </div>
-
-                {/* Contact */}
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Contact Info</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <Field label="Contact name *" error={formErrors.contactName}>
-                      <Input value={form.contactName} onChange={(e) => set('contactName', e.target.value)} />
-                    </Field>
-                    <Field label="Mobile number *" error={formErrors.contactPhone}>
-                      <Input type="tel" maxLength={10} value={form.contactPhone} onChange={(e) => set('contactPhone', e.target.value.replace(/\D/g, ''))} placeholder="10-digit" />
-                    </Field>
-                    <Field label="Email *" error={formErrors.contactEmail} className="sm:col-span-2">
-                      <Input type="email" value={form.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} />
-                    </Field>
-                  </div>
-                </div>
-
-                {/* Address */}
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Registered Address</p>
-                  <div className="grid grid-cols-1 gap-3">
-                    <Field label="Street *" error={formErrors.street}>
-                      <Input value={form.street} onChange={(e) => set('street', e.target.value)} placeholder="Building, area, street" />
-                    </Field>
-                    <div className="grid grid-cols-2 gap-3">
-                      <Field label="City *" error={formErrors.city}>
-                        <Input value={form.city} onChange={(e) => set('city', e.target.value)} />
-                      </Field>
-                      <Field label="PIN code *" error={formErrors.postalCode}>
-                        <Input maxLength={6} value={form.postalCode} onChange={(e) => set('postalCode', e.target.value.replace(/\D/g, ''))} />
-                      </Field>
-                    </div>
-                    <Field label="State *" error={formErrors.state}>
-                      <select value={form.state} onChange={(e) => set('state', e.target.value)}
-                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-ring">
-                        <option value="">Select state</option>
-                        {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </Field>
-                  </div>
-                </div>
-
                 {/* Bank account */}
                 <div>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Bank Account</p>
                   <div className="grid grid-cols-1 gap-3">
-                    <Field label="Account holder name *" error={formErrors.beneficiaryName}>
-                      <Input value={form.beneficiaryName} onChange={(e) => set('beneficiaryName', e.target.value)} placeholder="As per bank records" />
+                    <Field label="Account holder name" error={formErrors.payoutAccountName}>
+                      <Input
+                        value={form.payoutAccountName ?? ''}
+                        onChange={(e) => set('payoutAccountName', e.target.value)}
+                        placeholder="As per bank records"
+                      />
                     </Field>
-                    <Field label="Account number *" error={formErrors.accountNumber}>
-                      <Input value={form.accountNumber} onChange={(e) => set('accountNumber', e.target.value)} className="font-mono" />
+                    <Field label="Bank name (optional)" error={formErrors.payoutBankName}>
+                      <Input
+                        value={form.payoutBankName ?? ''}
+                        onChange={(e) => set('payoutBankName', e.target.value)}
+                        placeholder="e.g. HDFC Bank"
+                      />
                     </Field>
-                    <Field label="IFSC code *" error={formErrors.ifscCode}>
-                      <Input value={form.ifscCode} onChange={(e) => set('ifscCode', e.target.value.toUpperCase())} maxLength={11} className="font-mono uppercase" placeholder="HDFC0001234" />
+                    <Field label="Account number" error={formErrors.payoutAccountNumber}>
+                      <Input
+                        value={form.payoutAccountNumber ?? ''}
+                        onChange={(e) => set('payoutAccountNumber', e.target.value)}
+                        className="font-mono"
+                        placeholder="Enter account number"
+                      />
+                    </Field>
+                    <Field label="IFSC code" error={formErrors.payoutIfsc}>
+                      <Input
+                        value={form.payoutIfsc ?? ''}
+                        onChange={(e) => set('payoutIfsc', e.target.value.toUpperCase())}
+                        maxLength={11}
+                        className="font-mono uppercase"
+                        placeholder="HDFC0001234"
+                      />
                     </Field>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-2 rounded-lg bg-amber-500/5 border border-amber-500/20 px-3 py-2.5 text-xs text-amber-700">
-                  <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                  Razorpay will verify your details. Activation takes 2–5 business days. You'll receive an email once it's live.
+                {/* UPI */}
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">UPI (Optional / Alternative)</p>
+                  <Field label="UPI ID" error={formErrors.payoutUpiId}>
+                    <Input
+                      value={form.payoutUpiId ?? ''}
+                      onChange={(e) => set('payoutUpiId', e.target.value)}
+                      className="font-mono"
+                      placeholder="yourname@okaxis"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex items-start gap-2 rounded-lg bg-primary/5 border border-primary/20 px-3 py-2.5 text-xs text-muted-foreground">
+                  <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-primary" />
+                  Your 95% share from paid ticket sales will be transferred to this account. You can update these details anytime.
                 </div>
 
                 <div className="flex gap-2 pt-1">
-                  <Button variant="outline" className="flex-1" onClick={() => setShowForm(false)} disabled={onboard.isPending}>Cancel</Button>
-                  <Button className="flex-1" onClick={() => validate() && onboard.mutate()} disabled={onboard.isPending}>
+                  <Button variant="outline" className="flex-1" onClick={() => setShowForm(false)} disabled={saveAccount.isPending}>
+                    Cancel
+                  </Button>
+                  <Button className="flex-1" onClick={() => validate() && saveAccount.mutate()} disabled={saveAccount.isPending}>
                     <ChevronRight className="w-4 h-4 mr-1" />
-                    {onboard.isPending ? 'Submitting…' : 'Submit for verification'}
+                    {saveAccount.isPending ? 'Saving…' : 'Save payout details'}
                   </Button>
                 </div>
               </Surface>
@@ -369,7 +414,6 @@ const Payouts = () => {
   );
 };
 
-// Small helper to keep form field markup DRY
 const Field = ({
   label, error, children, className = '',
 }: {
