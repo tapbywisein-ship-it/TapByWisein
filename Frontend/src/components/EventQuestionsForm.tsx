@@ -64,7 +64,7 @@ export const EventQuestionsForm = ({
                 />
                 <div className="flex items-center justify-between text-[11px]">
                   <span className={overLimit ? 'text-rose-500 font-medium' : 'text-muted-foreground'}>
-                    {overLimit ? `Exceeds ${LONG_ANSWER_MAX_WORDS}-word limit` : 'Long answer'}
+                    {overLimit ? `Exceeds ${LONG_ANSWER_MAX_WORDS}-word limit` : 'Multi-line'}
                   </span>
                   <span className={overLimit ? 'text-rose-500 font-semibold' : 'text-muted-foreground'}>
                     {words} / {LONG_ANSWER_MAX_WORDS} words
@@ -142,7 +142,7 @@ export const EventQuestionsForm = ({
                 />
                 <div className="flex items-center justify-between text-[11px]">
                   <span className={overLimit ? 'text-rose-500 font-medium' : 'text-muted-foreground'}>
-                    {overLimit ? `Exceeds ${SHORT_ANSWER_MAX_WORDS}-word limit` : 'Short answer'}
+                    {overLimit ? `Exceeds ${SHORT_ANSWER_MAX_WORDS}-word limit` : 'Short'}
                   </span>
                   <span className={overLimit ? 'text-rose-500 font-semibold' : 'text-muted-foreground'}>
                     {words} / {SHORT_ANSWER_MAX_WORDS} words

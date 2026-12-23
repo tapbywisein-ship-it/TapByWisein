@@ -269,7 +269,7 @@ describe('CreateEvent - Event Type UI', () => {
 
     fireEvent.change(promptInput, { target: { value: 'Are you attending in person?' } });
     expect(promptInput.value).toBe('Are you attending in person?');
-    expect(screen.getByText(/Short answer · Up to 50 words/i)).toBeInTheDocument();
+    expect(screen.getByText(/Short · Up to 50 words/i)).toBeInTheDocument();
   });
 
   it('renders optional Organizer and Speakers fields and lets the host add speakers', () => {
@@ -485,7 +485,7 @@ describe('CreateEvent - Event Type UI', () => {
       expect(capInput.value).toBe('100');
 
       fireEvent.click(screen.getByText(/Add question/i));
-      expect(screen.getByText(/Short answer · Up to 50 words/i)).toBeInTheDocument();
+      expect(screen.getByText(/Short · Up to 50 words/i)).toBeInTheDocument();
     } finally {
       useAppStore.setState({
         isAuthenticated: prevAuth.isAuthenticated,

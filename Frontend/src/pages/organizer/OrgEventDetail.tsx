@@ -531,9 +531,9 @@ const OrgEventDetail = () => {
               {questions.map((q, qIdx) => {
                 const typeLabel =
                   q.type === 'TEXT'
-                    ? `Short answer · max ${SHORT_ANSWER_MAX_WORDS} words`
+                    ? `Short · max ${SHORT_ANSWER_MAX_WORDS} words`
                     : q.type === 'TEXTAREA'
-                      ? `Long answer · max ${LONG_ANSWER_MAX_WORDS} words`
+                      ? `Multi-line · max ${LONG_ANSWER_MAX_WORDS} words`
                       : q.type === 'MULTIPLE_CHOICE'
                         ? 'Multiple choice'
                         : q.type === 'YES_NO'

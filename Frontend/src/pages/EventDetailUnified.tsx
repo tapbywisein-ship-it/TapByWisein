@@ -396,12 +396,12 @@ const EventDetailUnified = () => {
 
   // ── Page body ────────────────────────────────────────────────────────
   return wrap(
-    <div ref={containerRef} data-event-theme={event.theme}>
+    <div ref={containerRef} data-event-theme={event.theme} className="rounded-3xl p-4 sm:p-6">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-        className="space-y-6 max-w-content mx-auto"
+        className="space-y-5 max-w-content mx-auto"
       >
         {/* Back link (auth users only — public users get nav) */}
         {isAuthenticated && (
@@ -415,17 +415,17 @@ const EventDetailUnified = () => {
 
         {/* Cover */}
         {event.coverImage ? (
-          <div className="flex justify-center my-4">
+          <div className="flex justify-center">
             <img
               src={event.coverImage}
               alt={event.title}
-              className="max-h-[380px] sm:max-h-[420px] max-w-full w-auto h-auto object-contain block mx-auto"
+              className="max-h-[380px] sm:max-h-[420px] max-w-full w-auto h-auto object-contain block mx-auto rounded-2xl"
               style={{ maxHeight: '400px', maxWidth: '100%', width: 'auto', height: 'auto', display: 'block' }}
             />
           </div>
         ) : (
           <div
-            className="h-28 sm:h-36 w-full rounded-card overflow-hidden border border-border"
+            className="h-28 sm:h-36 w-full rounded-2xl overflow-hidden border border-border/80 shadow-xs"
             style={{ background: getTheme(event.theme).bannerGradient }}
             role="img"
             aria-label={`Default cover for ${event.title}`}
@@ -438,30 +438,30 @@ const EventDetailUnified = () => {
             <img
               src={organizerAvatar}
               alt={organizerName}
-              className="w-10 h-10 rounded-full object-cover border border-border"
+              className="w-10 h-10 rounded-full object-cover border border-border shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-muted border border-border flex items-center justify-center text-sm font-semibold text-foreground">
+            <div className="w-10 h-10 rounded-full bg-muted border border-border flex items-center justify-center text-sm font-semibold text-foreground shrink-0">
               {organizerName[0]?.toUpperCase()}
             </div>
           )}
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Hosted by</p>
-            <p className="text-sm font-medium text-foreground truncate">
+            <p className="text-[11px] font-medium text-muted-foreground">Hosted by</p>
+            <p className="text-sm font-semibold text-foreground truncate">
               {organizerName}
               {organizerCompany ? (
-                <span className="text-muted-foreground"> · {organizerCompany}</span>
+                <span className="font-normal text-muted-foreground"> · {organizerCompany}</span>
               ) : null}
             </p>
           </div>
         </div>
 
         {/* Title + category */}
-        <div>
+        <div className="space-y-2">
           {event.category && (
-            <span className="chip-primary mb-2 inline-flex">{event.category}</span>
+            <span className="chip chip-primary">{event.category}</span>
           )}
-          <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-foreground leading-tight">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-foreground leading-tight break-words">
             {event.title}
           </h1>
         </div>
@@ -469,16 +469,16 @@ const EventDetailUnified = () => {
         {/* Date-tile + time + location */}
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <div className="flex-shrink-0 w-12 rounded-md border border-border overflow-hidden text-center">
-              <div className="bg-accent text-primary text-[10px] font-bold uppercase py-0.5">
+            <div className="flex-shrink-0 w-12 h-12 rounded-xl border border-border bg-card overflow-hidden text-center flex flex-col justify-center">
+              <div className="bg-accent text-primary text-[10px] font-bold uppercase py-0.5 leading-tight">
                 {monthLabel}
               </div>
-              <div className="text-foreground font-mono text-xl font-semibold py-1 leading-none">
+              <div className="text-foreground font-mono text-lg font-bold py-0.5 leading-none">
                 {dayLabel}
               </div>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-medium text-foreground">
+              <p className="text-sm sm:text-base font-semibold text-foreground leading-snug">
                 {startDate.toLocaleDateString('en-US', {
                   weekday: 'long',
                   month: 'long',
@@ -486,7 +486,7 @@ const EventDetailUnified = () => {
                   year: 'numeric',
                 })}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                 {startDate.toLocaleTimeString('en-US', {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -504,39 +504,39 @@ const EventDetailUnified = () => {
           </div>
 
           {event.locationType !== 'VIRTUAL' && (event.address || event.city) ? (
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 w-12 h-12 rounded-md border border-border bg-muted flex items-center justify-center">
+            <div className="flex items-center gap-3">
+              <div className="flex-shrink-0 w-12 h-12 rounded-xl border border-border bg-card flex items-center justify-center">
                 <MapPin className="w-4 h-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-foreground break-words">
+                <p className="text-sm sm:text-base font-semibold text-foreground break-words leading-snug">
                   {event.address || event.city}
                 </p>
                 {event.address && event.city && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                     {[event.city, event.country].filter(Boolean).join(', ')}
                   </p>
                 )}
               </div>
             </div>
           ) : event.locationType !== 'IN_PERSON' ? (
-            <div className="flex items-start gap-3">
-              <div className="flex-shrink-0 w-12 h-12 rounded-md border border-border bg-muted flex items-center justify-center">
+            <div className="flex items-center gap-3">
+              <div className="flex-shrink-0 w-12 h-12 rounded-xl border border-border bg-card flex items-center justify-center">
                 <Globe className="w-4 h-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-foreground">Online event</p>
+                <p className="text-sm sm:text-base font-semibold text-foreground leading-snug">Online event</p>
                 {isRegistered && event.meetingUrl ? (
                   <a
                     href={event.meetingUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-primary hover:underline inline-flex items-center gap-1"
+                    className="text-xs sm:text-sm text-primary hover:underline inline-flex items-center gap-1 mt-0.5"
                   >
                     Join meeting <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
                     Register to receive the join link
                   </p>
                 )}
@@ -546,32 +546,36 @@ const EventDetailUnified = () => {
         </div>
 
         {/* Networking angle — the reason to attend, front and center */}
-        <Surface elevated className="border-primary/30">
-          <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="w-4 h-4 text-primary" />
-            <h2 className="text-base font-semibold text-foreground">Network smarter here</h2>
+        <Surface elevated className="rounded-2xl border-primary/25 p-4 sm:p-5">
+          <div className="flex items-center gap-2 mb-2">
+            <Sparkles className="w-4 h-4 text-primary shrink-0" />
+            <h2 className="text-sm sm:text-base font-semibold text-foreground">Network smarter here</h2>
           </div>
-          <p className="text-sm text-muted-foreground mb-4">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-3.5">
             This isn't just a ticket. Tap to exchange contacts on the spot, get intro'd to the
             people worth meeting, and leave with everyone's details already saved.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
             {[
               { icon: Nfc, title: 'Tap to connect', sub: 'No business cards, no typing.' },
               { icon: Users, title: 'Who to meet', sub: 'Smart intros to the right people.' },
               { icon: UserPlus, title: 'Auto follow-up', sub: 'Everyone you met, saved for you.' },
             ].map(({ icon: Icon, title, sub }) => (
-              <div key={title} className="rounded-xl bg-muted/40 p-3">
-                <Icon className="w-4 h-4 text-primary mb-1.5" />
-                <p className="text-sm font-medium text-foreground">{title}</p>
-                <p className="text-xs text-muted-foreground">{sub}</p>
+              <div key={title} className="rounded-xl bg-muted/40 p-3 flex sm:block items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 sm:mb-2">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground leading-tight">{title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
+                </div>
               </div>
             ))}
           </div>
         </Surface>
 
         {/* Registration card */}
-        <Surface elevated>
+        <Surface elevated className="rounded-2xl p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs uppercase tracking-wider text-muted-foreground">
               Registration

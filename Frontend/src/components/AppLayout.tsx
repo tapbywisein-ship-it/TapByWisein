@@ -286,7 +286,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
         </header>
 
         {/* ── Main content ──────────────────────────────────── */}
-        <main id="main-content" className="flex-1 px-4 md:px-8 py-6 md:py-10 max-w-xwide w-full mx-auto pb-24 md:pb-10">
+        <main id="main-content" className="flex-1 px-5 md:px-8 py-6 md:py-10 max-w-xwide w-full mx-auto pb-24 md:pb-10">
           {children}
         </main>
       </div>

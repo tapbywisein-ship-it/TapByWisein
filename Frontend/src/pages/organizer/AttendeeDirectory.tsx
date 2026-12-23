@@ -392,14 +392,15 @@ const AttendeeDirectoryPage = () => {
                         <p className="text-xs text-muted-foreground truncate mt-0.5">
                           {roleLine}
                         </p>
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                            <span className="chip text-[10px] max-w-[150px] truncate">{a.event?.title ?? '-'}</span>
+                        <div className="mt-2.5 flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+                            <span className="chip text-[10px] max-w-[140px] truncate">{a.event?.title ?? '-'}</span>
                             {isFounder ? (
-                              <span className="flex items-center gap-1 text-[10px] text-primary whitespace-nowrap"><Crown className="w-3 h-3" /> FounderCard</span>
+                              <span className="flex items-center gap-1 text-[11px] font-medium text-primary whitespace-nowrap"><Crown className="w-3 h-3" /> FounderCard</span>
                             ) : (
-                              <span className="text-[10px] text-muted-foreground whitespace-nowrap">Free</span>
+                              <span className="text-[11px] text-muted-foreground whitespace-nowrap">Free</span>
                             )}
+                            <span className="text-muted-foreground/40 text-[10px]" aria-hidden>·</span>
                             <span className="text-[11px] text-muted-foreground whitespace-nowrap">FK <span className="font-bold text-foreground">{a.user?.gamification?.fkScore ?? 0}</span></span>
                           </div>
                           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs shrink-0 text-primary hover:text-primary" onClick={() => setSelectedAttendee(a)}>
