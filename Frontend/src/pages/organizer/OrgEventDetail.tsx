@@ -207,22 +207,30 @@ const OrgEventDetail = () => {
               )}
             </div>
           </div>
-        ) : event.status !== 'CANCELLED' ? (
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-dashed border-border bg-muted/20">
-            <span className="text-xs text-muted-foreground">No cover image set</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={coverUploading}
-              onClick={() => coverInputRef.current?.click()}
-              className="h-8 px-3 text-xs rounded-xl"
-            >
-              {coverUploading ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Camera className="w-3.5 h-3.5 mr-1.5" />}
-              {coverUploading ? 'Uploading…' : 'Add Cover'}
-            </Button>
+        ) : (
+          <div
+            className="relative h-28 sm:h-36 w-full rounded-2xl overflow-hidden border border-border my-2"
+            style={{ background: getTheme(event.theme).bannerGradient }}
+            role="img"
+            aria-label={`Default cover for ${event.title}`}
+          >
+            {event.status !== 'CANCELLED' && (
+              <div className="absolute top-2 right-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={coverUploading}
+                  onClick={() => coverInputRef.current?.click()}
+                  className="h-7 px-2.5 text-xs rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 backdrop-blur-sm shadow-sm"
+                >
+                  {coverUploading ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Camera className="w-3.5 h-3.5 mr-1.5" />}
+                  {coverUploading ? 'Uploading…' : 'Add Cover'}
+                </Button>
+              </div>
+            )}
           </div>
-        ) : null}
+        )}
 
         {/* Status + Highlighted Edit & Publish Buttons */}
         <div className="flex items-center justify-between gap-3 flex-wrap p-4 rounded-2xl border border-sky-500/20 bg-card/90 backdrop-blur-xl shadow-lg">

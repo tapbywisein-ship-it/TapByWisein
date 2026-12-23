@@ -114,16 +114,16 @@ const GuestsTab = () => {
   return (
     <div className="space-y-4">
       {/* Summary row */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           { label: 'Registered', value: registeredCount, icon: Users },
           { label: 'Checked In', value: checkedInCount,  icon: CheckCircle2 },
           { label: 'Waitlisted', value: waitlistCount,   icon: Clock },
         ].map(({ label, value, icon: Icon }) => (
-          <Surface key={label} padding="md" className="text-center">
-            <Icon className="w-4 h-4 text-muted-foreground mx-auto mb-1.5" />
-            <p className="text-2xl font-bold text-foreground">{value}</p>
-            <p className="text-xs text-muted-foreground">{label}</p>
+          <Surface key={label} padding="none" className="text-center p-3 sm:p-4">
+            <Icon className="w-4 h-4 text-muted-foreground mx-auto mb-1 sm:mb-1.5" />
+            <p className="text-xl sm:text-2xl font-bold text-foreground leading-tight">{value}</p>
+            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">{label}</p>
           </Surface>
         ))}
       </div>
@@ -145,34 +145,36 @@ const GuestsTab = () => {
               return (
                 <div
                   key={p.id}
-                  className="flex items-start gap-3 rounded-card border border-border bg-card p-3"
+                  className="flex flex-col sm:flex-row sm:items-start gap-3 rounded-card border border-border bg-card p-3"
                 >
-                  {p.user.profile?.avatar ? (
-                    <img src={p.user.profile.avatar} alt={name} loading="lazy" className="h-10 w-10 rounded-full object-cover" />
-                  ) : (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold">
-                      {name.charAt(0).toUpperCase()}
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {p.user.profile?.avatar ? (
+                      <img src={p.user.profile.avatar} alt={name} loading="lazy" className="h-10 w-10 rounded-full object-cover shrink-0" />
+                    ) : (
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold shrink-0">
+                        {name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+                      {(p.user.profile?.position || p.user.profile?.company) && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {[p.user.profile?.position, p.user.profile?.company].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                      {p.answers.length > 0 && (
+                        <ul className="mt-1.5 space-y-0.5 text-xs">
+                          {p.answers.slice(0, 3).map((a) => (
+                            <li key={a.id} className="text-muted-foreground break-words">
+                              <span className="font-medium text-foreground">{a.question.prompt}: </span>
+                              {a.answer}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-                    {(p.user.profile?.position || p.user.profile?.company) && (
-                      <p className="truncate text-xs text-muted-foreground">
-                        {[p.user.profile?.position, p.user.profile?.company].filter(Boolean).join(' · ')}
-                      </p>
-                    )}
-                    {p.answers.length > 0 && (
-                      <ul className="mt-1.5 space-y-0.5 text-xs">
-                        {p.answers.slice(0, 3).map((a) => (
-                          <li key={a.id} className="text-muted-foreground">
-                            <span className="font-medium text-foreground">{a.question.prompt}: </span>
-                            {a.answer}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 gap-1.5 sm:gap-1 self-end sm:self-auto">
                     <Button
                       size="sm"
                       onClick={() => action.mutate({ regId: p.id, act: 'APPROVE' })}
@@ -256,6 +258,103 @@ const GuestsTab = () => {
           </div>
         ) : (
           <>
+            {/* Mobile card list */}
+            <div className="md:hidden divide-y divide-border/60">
+              {sorted.map((g) => {
+                const name = g.profile
+                  ? `${g.profile.firstName} ${g.profile.lastName}`.trim()
+                  : g.email;
+                const statusClass = g.checkedIn
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : g.status === 'WAITLISTED'
+                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                    : 'border-border text-muted-foreground';
+                return (
+                  <div key={g.id} className="py-3 first:pt-0 last:pb-0 space-y-2.5">
+                    <div className="flex items-start gap-2.5">
+                      {g.profile?.avatar ? (
+                        <img
+                          src={g.profile.avatar}
+                          alt={name}
+                          className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center text-xs font-semibold text-foreground flex-shrink-0">
+                          {name[0]?.toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-foreground truncate">{name}</p>
+                          <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${statusClass}`}>
+                            {g.checkedIn ? 'Checked In' : g.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                          <Mail className="w-3 h-3 text-muted-foreground/60 flex-shrink-0" />
+                          <span className="text-xs text-muted-foreground truncate">{g.email}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pl-[46px] flex-wrap">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Select
+                          value={g.eventRole ?? 'ATTENDEE'}
+                          onValueChange={(v) =>
+                            setRoleMutation.mutate({ userId: g.userId, role: v as EventRole })
+                          }
+                        >
+                          <SelectTrigger className="h-8 text-xs w-[120px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {ROLE_OPTIONS.map((r) => (
+                              <SelectItem key={r} value={r} className="text-xs">
+                                {r === 'ATTENDEE' ? 'Attendee' : r.charAt(0) + r.slice(1).toLowerCase()}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {g.eventRole && g.eventRole !== 'ATTENDEE' && (
+                          <RoleBadge role={g.eventRole} />
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 ml-auto">
+                        {!g.checkedIn && g.status === 'REGISTERED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs h-8 px-3"
+                            onClick={() => checkInMutation.mutate(g.userId)}
+                            disabled={checkInMutation.isPending}
+                          >
+                            Check In
+                          </Button>
+                        )}
+                        {g.paymentStatus === 'PAID' && g.status !== 'CANCELLED' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs h-8 px-2.5 text-rose-600 hover:text-rose-700"
+                            onClick={() => {
+                              if (confirm('Refund and cancel this attendee\'s paid ticket?')) refundMutation.mutate(g.userId);
+                            }}
+                            disabled={refundMutation.isPending}
+                          >
+                            Refund
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block">
             {/* Table header */}
             <div className="grid grid-cols-[1fr_1fr_140px_auto_auto] gap-2 px-3 py-2 text-[11px] font-medium text-muted-foreground uppercase tracking-wider border-b border-border/60 mb-1">
               <span>Name</span>
@@ -362,12 +461,13 @@ const GuestsTab = () => {
                 );
               })}
             </div>
+            </div>
           </>
         )}
       </Surface>
 
       {pagination && pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <p className="text-xs text-muted-foreground">
             Page {pagination.page} of {pagination.totalPages} · {pagination.total} guests
           </p>

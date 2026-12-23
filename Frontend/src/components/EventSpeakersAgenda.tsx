@@ -75,9 +75,9 @@ export const EventSpeakersAgenda = ({ eventId }: EventSpeakersAgendaProps) => {
             {agenda.data!.map((it) => (
               <li
                 key={it.id}
-                className="flex gap-3 rounded-card border border-border bg-card/40 p-3"
+                className="flex flex-col sm:flex-row gap-1.5 sm:gap-3 rounded-card border border-border bg-card/40 p-3"
               >
-                <div className="w-20 shrink-0">
+                <div className="sm:w-20 shrink-0 flex items-center gap-1.5 sm:block">
                   <p className="text-sm font-semibold text-foreground">
                     {format(new Date(it.startsAt), 'p')}
                   </p>

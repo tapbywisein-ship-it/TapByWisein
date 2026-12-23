@@ -10,7 +10,7 @@ export function PublicFooter() {
   const year = new Date().getFullYear();
   return (
     <footer className="border-t border-border bg-background">
-      <div className="max-w-xwide mx-auto px-6 pt-10 overflow-hidden">
+      <div className="max-w-xwide mx-auto px-4 sm:px-6 pt-8 sm:pt-10 overflow-hidden">
         <ParticleWordmark
           text="TAPBY WISEIN"
           className="select-none"
@@ -19,7 +19,7 @@ export function PublicFooter() {
           accentColor="rgba(25,129,254,0.7)"
         />
       </div>
-      <div className="max-w-xwide mx-auto px-6 py-12 flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div className="max-w-xwide mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div className="flex flex-col items-center sm:items-start gap-2">
           <Logo />
           <span className="text-xs text-muted-foreground">© {year} TapByWisein</span>
@@ -34,7 +34,7 @@ export function PublicFooter() {
         </nav>
       </div>
       <div className="border-t border-border">
-        <div className="max-w-xwide mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="max-w-xwide mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left text-xs text-muted-foreground">
           <span>© {year} TapByWisein™. All rights reserved.</span>
           <span>Powered by Sanshi Network Tech Pvt. Ltd.</span>
         </div>

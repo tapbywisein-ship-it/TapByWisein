@@ -144,14 +144,14 @@ const TapByWiseinProduct = () => {
 
         {/* ── Hero ────────────── */}
         <section className="relative flex-1 flex flex-col justify-center overflow-hidden">
-          <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-4 items-center min-h-[85vh]">
+          <div className="max-w-[1280px] w-full mx-auto px-4 sm:px-10 py-6 lg:py-0 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-4 items-center lg:min-h-[85vh]">
             
             {/* Left — copy */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE_PREMIUM }}
-              className="flex flex-col justify-center py-8 lg:py-0 pr-0 lg:pr-8 text-center lg:text-left items-center lg:items-start"
+              className="flex flex-col justify-center pt-4 pb-2 lg:py-0 pr-0 lg:pr-8 text-center lg:text-left items-center lg:items-start"
             >
               <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#2563EB] mb-4 sm:mb-5 flex items-center gap-2">
                 <span className="w-4 h-[1px] bg-[#3B82F6]"></span>
@@ -191,7 +191,7 @@ const TapByWiseinProduct = () => {
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.8, delay: 0.1, ease: EASE_PREMIUM }}
-              className="relative flex justify-center items-center min-h-[360px] sm:min-h-[420px] lg:min-h-0 w-full overflow-hidden xl:overflow-visible"
+              className="relative flex justify-center items-center min-h-[320px] sm:min-h-[420px] lg:min-h-0 w-full overflow-hidden xl:overflow-visible"
             >
               <div className="relative w-full max-w-[1050px] flex justify-center lg:justify-end items-center lg:pr-12">
                 <NfcTapHeroAnimation />
