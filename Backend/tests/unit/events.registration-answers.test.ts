@@ -115,17 +115,17 @@ describe('registerForEvent and the host\'s questions', () => {
     expect(prisma.registrationAnswer.createMany).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects a short-answer (TEXT) response that exceeds 30 words', async () => {
+  it('rejects a short-answer (TEXT) response that exceeds 50 words', async () => {
     setUp();
     prisma.eventQuestion.findMany.mockImplementation(async (args: any) =>
       args.where.required
         ? [{ id: 'q-short', prompt: 'Your bio?' }]
         : [{ id: 'q-short', prompt: 'Your bio?', type: 'TEXT' }]
     );
-    const over30Words = Array.from({ length: 31 }, (_, i) => `word${i}`).join(' ');
+    const over50Words = Array.from({ length: 51 }, (_, i) => `word${i}`).join(' ');
     await expect(
-      eventsService.registerForEvent(EVENT_ID, USER_ID, [{ questionId: 'q-short', answer: over30Words }])
-    ).rejects.toThrow('exceeds the 30-word limit');
+      eventsService.registerForEvent(EVENT_ID, USER_ID, [{ questionId: 'q-short', answer: over50Words }])
+    ).rejects.toThrow('exceeds the 50-word limit');
     expect(prisma.eventRegistration.create).not.toHaveBeenCalled();
   });
 
