@@ -100,9 +100,9 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
                 </p>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   {q.type === 'TEXT'
-                    ? `Short answer · max ${SHORT_ANSWER_MAX_WORDS} words`
+                    ? `Short · max ${SHORT_ANSWER_MAX_WORDS} words`
                     : q.type === 'TEXTAREA'
-                      ? 'Long answer · max 300 words'
+                      ? 'Multi-line · max 300 words'
                       : q.type.replace('_', ' ').toLowerCase()}
                 </p>
               </div>
@@ -136,8 +136,8 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
               onChange={(e) => setType(e.target.value as EventQuestionType)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm"
             >
-              <option value="TEXT">Short answer (max {SHORT_ANSWER_MAX_WORDS} words)</option>
-              <option value="TEXTAREA">Long answer (max 300 words)</option>
+              <option value="TEXT">Short (max {SHORT_ANSWER_MAX_WORDS} words)</option>
+              <option value="TEXTAREA">Multi-line (max 300 words)</option>
               <option value="MULTIPLE_CHOICE">Multiple choice</option>
               <option value="YES_NO">Yes / No</option>
               <option value="SELECT">Dropdown</option>

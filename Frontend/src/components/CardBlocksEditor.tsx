@@ -52,11 +52,13 @@ export const CardBlocksEditor = () => {
   const list = blocks.data ?? [];
 
   return (
-    <Surface>
-      <div className="mb-3 flex items-center gap-2">
-        <Layers className="h-4 w-4 text-muted-foreground" />
-        <h2 className="text-sm font-semibold text-foreground">Card blocks</h2>
-        <span className="text-xs text-muted-foreground">e.g. pitch deck, video, booking link…</span>
+    <Surface className="p-4 sm:p-5">
+      <div className="mb-3.5 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-muted-foreground shrink-0" />
+          <h2 className="text-sm font-semibold text-foreground">Card blocks</h2>
+        </div>
+        <span className="text-xs text-muted-foreground pl-6 sm:pl-0">e.g. pitch deck, video, booking link…</span>
       </div>
 
       {list.length > 0 && (
@@ -87,28 +89,29 @@ export const CardBlocksEditor = () => {
       )}
 
       {/* Add new block */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="space-y-3">
+        <div className="flex sm:flex-wrap items-center gap-2 overflow-x-auto pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           {BLOCK_TYPES.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setType(t.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                 type === t.id
                   ? 'border-primary bg-primary/10 text-primary'
                   : 'border-border text-muted-foreground hover:text-foreground'
               }`}
             >
-              <t.icon className="h-3 w-3" /> {t.label}
+              <t.icon className="h-3.5 w-3.5" /> {t.label}
             </button>
           ))}
         </div>
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (e.g. View our deck)" maxLength={80} />
         <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-0.5">
           <Button
             size="sm"
+            className="w-full sm:w-auto"
             onClick={() => create.mutate()}
             disabled={!label.trim() || !url.trim() || create.isPending}
           >

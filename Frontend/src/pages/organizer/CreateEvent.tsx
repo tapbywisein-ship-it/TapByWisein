@@ -2184,7 +2184,7 @@ const CreateEventPage = () => {
                   {customQuestions.length === 0 ? (
                     <div className="p-4 rounded-[14px] premium-glass-card flex items-center justify-between gap-3">
                       <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                        Ask attendees custom questions (Yes/No, Short answer, Long answer, Multiple choice).
+                        Ask attendees custom questions (Yes/No, Short, Multi-line, Multiple choice).
                       </p>
                       <Button type="button" size="sm" variant="outline" onClick={addQuestion} className="h-8 px-3 text-xs shrink-0">
                         <Plus className="w-3.5 h-3.5 mr-1" /> Add
@@ -2221,8 +2221,8 @@ const CreateEventPage = () => {
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="TEXT" className="text-xs">Short answer (max {SHORT_ANSWER_MAX_WORDS} words)</SelectItem>
-                                <SelectItem value="TEXTAREA" className="text-xs">Long answer (max {LONG_ANSWER_MAX_WORDS} words)</SelectItem>
+                                <SelectItem value="TEXT" className="text-xs">Short (max {SHORT_ANSWER_MAX_WORDS} words)</SelectItem>
+                                <SelectItem value="TEXTAREA" className="text-xs">Multi-line (max {LONG_ANSWER_MAX_WORDS} words)</SelectItem>
                                 <SelectItem value="MULTIPLE_CHOICE" className="text-xs">Multiple choice</SelectItem>
                                 <SelectItem value="YES_NO" className="text-xs">Yes / No</SelectItem>
                                 <SelectItem value="SELECT" className="text-xs">Dropdown</SelectItem>
@@ -2238,7 +2238,7 @@ const CreateEventPage = () => {
                                 Single-line short response…
                               </div>
                               <p className={`text-[11px] px-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                                Short answer · Up to {SHORT_ANSWER_MAX_WORDS} words
+                                Short · Up to {SHORT_ANSWER_MAX_WORDS} words
                               </p>
                             </div>
                           )}
@@ -2250,7 +2250,7 @@ const CreateEventPage = () => {
                                 Multi-line detailed response…
                               </div>
                               <p className={`text-[11px] px-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                                Long answer · Up to {LONG_ANSWER_MAX_WORDS} words
+                                Multi-line · Up to {LONG_ANSWER_MAX_WORDS} words
                               </p>
                             </div>
                           )}

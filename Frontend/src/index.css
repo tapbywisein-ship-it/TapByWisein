@@ -406,9 +406,16 @@
     border-color: rgba(255, 255, 255, 0.08);
   }
   .chip-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 500;
     color: hsl(var(--primary));
     background: hsl(var(--primary) / 0.1);
-    border-color: hsl(var(--primary) / 0.2);
+    border: 1px solid hsl(var(--primary) / 0.2);
   }
 
   .stat-chip {

@@ -302,7 +302,7 @@ const MyCalendarPage = () => {
 
   return (
     <PortalLayout>
-      <div className="max-w-6xl mx-auto px-4 py-6 md:py-8 space-y-6 animate-fade-in">
+      <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
         {/* ── Page Header ────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
           <div>
@@ -440,15 +440,15 @@ const MyCalendarPage = () => {
         {/* ── Main Grid: Calendar & Day Agenda ───────────────────────── */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr,360px] gap-6 items-start">
           {/* ── LEFT: Interactive Calendar Grid ──────────────────────── */}
-          <div className="premium-glass-card rounded-2xl p-5 md:p-6 shadow-sm">
+          <div className="premium-glass-card rounded-2xl p-3.5 sm:p-5 md:p-6 shadow-sm">
             {/* Month navigation */}
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-4 sm:mb-6">
               <div>
-                <h2 className="text-lg font-semibold text-foreground">
+                <h2 className="text-base sm:text-lg font-semibold text-foreground">
                   {format(currentDate, 'MMMM yyyy')}
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Click any date to see events scheduled for that day
+                <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                  Tap any date to see events
                 </p>
               </div>
 
@@ -496,7 +496,7 @@ const MyCalendarPage = () => {
             </div>
 
             {/* Days Grid */}
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {calendarDays.map((day) => {
                 const dayKey = format(day, 'yyyy-MM-dd');
                 const dayEvents = eventsByDay.get(dayKey) ?? [];
@@ -510,7 +510,7 @@ const MyCalendarPage = () => {
                     key={dayKey}
                     type="button"
                     onClick={() => setSelectedDay(day)}
-                    className={`relative min-h-[72px] md:min-h-[88px] p-2 rounded-xl text-left border transition-all flex flex-col justify-between group ${
+                    className={`relative min-h-[44px] sm:min-h-[72px] md:min-h-[88px] p-1 sm:p-2 rounded-lg sm:rounded-xl text-left border transition-all flex flex-col items-center sm:items-stretch justify-center sm:justify-between group ${
                       isSelected
                         ? 'border-primary ring-2 ring-primary/20 bg-primary/5 shadow-sm'
                         : inCurrentMonth
@@ -518,7 +518,7 @@ const MyCalendarPage = () => {
                         : 'border-transparent text-muted-foreground/35 bg-muted/10 hover:bg-muted/20'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-center sm:justify-between w-full">
                       <span
                         className={`text-xs font-semibold rounded-full w-6 h-6 flex items-center justify-center transition-colors ${
                           isCurrentToday
@@ -534,14 +534,32 @@ const MyCalendarPage = () => {
                       </span>
 
                       {hasEvents && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                        <span className="hidden sm:inline-flex text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                           {dayEvents.length}
                         </span>
                       )}
                     </div>
 
-                    {/* Event indicators in tile */}
-                    <div className="space-y-1 mt-1 overflow-hidden">
+                    {/* Mobile: compact event dots */}
+                    {hasEvents && (
+                      <div className="flex sm:hidden items-center justify-center gap-0.5 mt-0.5">
+                        {dayEvents.slice(0, 3).map((ev) => (
+                          <span
+                            key={ev.id}
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              ev.community
+                                ? 'bg-emerald-500'
+                                : ev.type === 'hosting'
+                                ? 'bg-purple-500'
+                                : 'bg-blue-500'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Desktop/tablet: event chips in tile */}
+                    <div className="hidden sm:block space-y-1 mt-1 overflow-hidden">
                       {dayEvents.slice(0, 2).map((ev) => (
                         <div
                           key={ev.id}
@@ -569,23 +587,23 @@ const MyCalendarPage = () => {
             </div>
 
             {/* Legend */}
-            <div className="flex flex-wrap items-center gap-4 mt-6 pt-4 border-t border-border/60 text-xs text-muted-foreground">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-4 gap-y-2.5 mt-6 pt-4 border-t border-border/60 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                <div className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
                 <span>Personal Calendar</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
                 <span>Community Calendar</span>
               </div>
               {isOrganizer && (
                 <div className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-purple-500" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0" />
                   <span>Hosted by You</span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 ml-auto">
-                <span className="w-2 h-2 rounded-full bg-primary" />
+              <div className="flex items-center gap-1.5 sm:ml-auto">
+                <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
                 <span>Selected Date</span>
               </div>
             </div>

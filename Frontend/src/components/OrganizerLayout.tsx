@@ -53,12 +53,12 @@ const navItems = [
 const isActivePath = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(path + '/');
 
-/* Four primary tabs for mobile bottom navigation */
+/* Five tabs for mobile bottom navigation so "+" sits centered */
 const mobileNav = [
   { label: 'Home',      icon: LayoutDashboard, path: '/organizer/dashboard' },
-  { label: 'Attendees', icon: Users,            path: '/organizer/attendees' },
-  { label: 'New',       icon: Plus,             path: '/organizer/events/create' },
-  // { label: 'Connect',   icon: Scan,             path: '/connect' },
+  { label: 'Attendees', icon: Users,           path: '/organizer/attendees' },
+  { label: 'New',       icon: Plus,            path: '/organizer/events/create' },
+  { label: 'Calendar',  icon: CalendarDays,    path: '/my-calendar' },
 ];
 
 const UserAvatar = ({ avatar, name, email }: { avatar?: string; name?: string; email?: string }) => {
@@ -182,7 +182,7 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
       </aside>
 
       <div className="flex-1 md:ml-16 min-h-screen min-w-0 relative z-10">
-        <main className="px-3.5 pt-4 pb-24 sm:px-5 sm:pt-5 md:p-8 md:pb-8 max-w-xwide mx-auto">{children}</main>
+        <main className="px-5 pt-6 pb-24 sm:px-6 sm:pt-7 md:p-8 md:pb-8 max-w-xwide mx-auto">{children}</main>
       </div>
 
       {/* Mobile bottom nav */}
@@ -193,7 +193,7 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
       >
         <div className="flex items-center justify-around px-2 py-1.5 max-w-md mx-auto">
           {mobileNav.map((item) => {
-            const active = location.pathname === item.path;
+            const active = isActivePath(location.pathname, item.path);
             const isNew = item.label === 'New';
             return (
               <Link
