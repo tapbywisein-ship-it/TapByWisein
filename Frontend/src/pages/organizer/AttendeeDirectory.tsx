@@ -148,8 +148,8 @@ const AttendeeDirectoryPage = () => {
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-3xl font-semibold text-foreground">Attendee Directory</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">{attendees.length} attendees across all events</p>
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">Attendee Directory</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">{attendees.length} attendees across all events</p>
           </div>
           <Button size="sm" onClick={handleExport} disabled={attendees.length === 0}>
             <Download className="w-4 h-4 mr-1.5" /> Export CSV
@@ -164,7 +164,7 @@ const AttendeeDirectoryPage = () => {
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
           {[
             { label: 'Total Registered', value: attendees.length, icon: Users },
             { label: 'Checked In',       value: checkedInCount,   icon: Star  },
@@ -234,7 +234,7 @@ const AttendeeDirectoryPage = () => {
         </AnimatePresence>
 
         {/* Table */}
-        <Surface className="overflow-hidden p-0">
+        <Surface padding="none" className="overflow-hidden">
           {isLoading ? (
             <div className="p-6 space-y-3">
               {[...Array(5)].map((_, i) => <div key={i} className="h-12 bg-muted/50 rounded-xl animate-pulse" />)}
@@ -361,44 +361,51 @@ const AttendeeDirectoryPage = () => {
                 const sc = statusConfig[a.status] ?? statusConfig['REGISTERED'];
                 const userId = a.user?.id;
                 const isSelected = userId ? selected.has(userId) : false;
+                const roleLine =
+                  [a.user?.profile?.position, a.user?.profile?.company]
+                    .map((v) => v?.trim())
+                    .filter(Boolean)
+                    .join(' · ') || a.email;
 
                 return (
-                  <div key={a.id} className={`py-3 ${isSelected ? 'bg-primary/5' : ''}`}>
-                    <div className="flex items-start gap-3">
+                  <div key={a.id} className={`px-3.5 py-3.5 ${isSelected ? 'bg-primary/5' : ''}`}>
+                    <div className="flex items-start gap-2.5">
                       {userId && (
                         <button
                           onClick={() => toggleOne(userId)}
-                          className="mt-1 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                          className="mt-2 text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
+                          aria-label={isSelected ? `Deselect ${name}` : `Select ${name}`}
                         >
                           {isSelected
                             ? <CheckSquare className="w-4 h-4 text-primary" />
                             : <Square className="w-4 h-4" />}
                         </button>
                       )}
-                      <AttendeeAvatar src={a.user?.profile?.avatar} name={name} className="w-9 h-9" textClassName="text-xs" />
+                      <AttendeeAvatar src={a.user?.profile?.avatar} name={name} className="w-9 h-9 mt-0.5" textClassName="text-xs" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium text-foreground truncate">{name}</p>
+                          <p className="text-sm font-semibold text-foreground truncate">{name}</p>
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${sc.color}`}>
                             {sc.label}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {a.user?.profile?.position ?? a.email}
-                          {a.user?.profile?.company ? ` · ${a.user.profile.company}` : ''}
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">
+                          {roleLine}
                         </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <span className="chip text-[10px]">{a.event?.title ?? '-'}</span>
-                          {isFounder ? (
-                            <span className="flex items-center gap-1 text-[10px] text-primary"><Crown className="w-3 h-3" /> FounderCard</span>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">Free</span>
-                          )}
-                          <span className="text-[11px] text-muted-foreground">FK <span className="font-bold text-foreground">{a.user?.gamification?.fkScore ?? 0}</span></span>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="chip text-[10px] max-w-[150px] truncate">{a.event?.title ?? '-'}</span>
+                            {isFounder ? (
+                              <span className="flex items-center gap-1 text-[10px] text-primary whitespace-nowrap"><Crown className="w-3 h-3" /> FounderCard</span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground whitespace-nowrap">Free</span>
+                            )}
+                            <span className="text-[11px] text-muted-foreground whitespace-nowrap">FK <span className="font-bold text-foreground">{a.user?.gamification?.fkScore ?? 0}</span></span>
+                          </div>
+                          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs shrink-0 text-primary hover:text-primary" onClick={() => setSelectedAttendee(a)}>
+                            <Eye className="w-3.5 h-3.5 mr-1" /> View
+                          </Button>
                         </div>
-                        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs mt-1.5 -ml-2" onClick={() => setSelectedAttendee(a)}>
-                          <Eye className="w-3 h-3 mr-1" /> View details
-                        </Button>
                       </div>
                     </div>
                   </div>
@@ -435,7 +442,7 @@ const AttendeeDirectoryPage = () => {
                     </div>
                     <h3 className="text-xl font-semibold text-foreground">{name}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {a.user?.profile?.position ?? ''}{a.user?.profile?.company ? ` · ${a.user.profile.company}` : ''}
+                      {[a.user?.profile?.position, a.user?.profile?.company].map((v) => v?.trim()).filter(Boolean).join(' · ')}
                     </p>
                     <div className="flex justify-center gap-2 mt-2">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${sc.color}`}>{sc.label}</span>

@@ -25,6 +25,42 @@ const GUESTS_PAGE_SIZE = 50;
 type EventRole = 'ATTENDEE' | 'VIP' | 'SPEAKER' | 'STAFF' | 'SPONSOR';
 const ROLE_OPTIONS: EventRole[] = ['ATTENDEE', 'VIP', 'SPEAKER', 'STAFF', 'SPONSOR'];
 
+const formatGuestStatus = (g: { checkedIn?: boolean; status?: string }) => {
+  if (g.checkedIn) {
+    return {
+      label: 'Checked In',
+      className: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    };
+  }
+  switch (g.status) {
+    case 'WAITLISTED':
+      return {
+        label: 'Waitlisted',
+        className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+      };
+    case 'PENDING_APPROVAL':
+      return {
+        label: 'Pending',
+        className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+      };
+    case 'CANCELLED':
+      return {
+        label: 'Cancelled',
+        className: 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400',
+      };
+    case 'REGISTERED':
+      return {
+        label: 'Registered',
+        className: 'border-border text-muted-foreground',
+      };
+    default:
+      return {
+        label: g.status ?? 'Registered',
+        className: 'border-border text-muted-foreground',
+      };
+  }
+};
+
 const GuestsTab = () => {
   const { id } = useParams<{ id: string }>();
   const [search, setSearch] = useState('');
@@ -264,11 +300,7 @@ const GuestsTab = () => {
                 const name = g.profile
                   ? `${g.profile.firstName} ${g.profile.lastName}`.trim()
                   : g.email;
-                const statusClass = g.checkedIn
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : g.status === 'WAITLISTED'
-                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                    : 'border-border text-muted-foreground';
+                const statusBadge = formatGuestStatus(g);
                 return (
                   <div key={g.id} className="py-3 first:pt-0 last:pb-0 space-y-2.5">
                     <div className="flex items-start gap-2.5">
@@ -286,8 +318,8 @@ const GuestsTab = () => {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-semibold text-foreground truncate">{name}</p>
-                          <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${statusClass}`}>
-                            {g.checkedIn ? 'Checked In' : g.status}
+                          <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${statusBadge.className}`}>
+                            {statusBadge.label}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -297,7 +329,7 @@ const GuestsTab = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pl-[46px] flex-wrap">
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <Select
                           value={g.eventRole ?? 'ATTENDEE'}
@@ -305,7 +337,7 @@ const GuestsTab = () => {
                             setRoleMutation.mutate({ userId: g.userId, role: v as EventRole })
                           }
                         >
-                          <SelectTrigger className="h-8 text-xs w-[120px]">
+                          <SelectTrigger className="h-8 text-xs w-[112px]">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -321,12 +353,12 @@ const GuestsTab = () => {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 ml-auto">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {!g.checkedIn && g.status === 'REGISTERED' && (
                           <Button
                             variant="outline"
                             size="sm"
-                            className="text-xs h-8 px-3"
+                            className="text-xs h-8 px-2.5"
                             onClick={() => checkInMutation.mutate(g.userId)}
                             disabled={checkInMutation.isPending}
                           >
@@ -337,7 +369,7 @@ const GuestsTab = () => {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-xs h-8 px-2.5 text-rose-600 hover:text-rose-700"
+                            className="text-xs h-8 px-2 text-rose-600 hover:text-rose-700"
                             onClick={() => {
                               if (confirm('Refund and cancel this attendee\'s paid ticket?')) refundMutation.mutate(g.userId);
                             }}
@@ -356,12 +388,12 @@ const GuestsTab = () => {
             {/* Desktop table */}
             <div className="hidden md:block">
             {/* Table header */}
-            <div className="grid grid-cols-[1fr_1fr_140px_auto_auto] gap-2 px-3 py-2 text-[11px] font-medium text-muted-foreground uppercase tracking-wider border-b border-border/60 mb-1">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_110px_110px] gap-3 px-3 py-2 text-[11px] font-medium text-muted-foreground uppercase tracking-wider border-b border-border/60 mb-1">
               <span>Name</span>
               <span>Email</span>
               <span>Role</span>
               <span>Status</span>
-              <span className="w-20 text-right">Actions</span>
+              <span className="text-right">Actions</span>
             </div>
             <div className="space-y-px">
               {sorted.map((g) => {
@@ -371,7 +403,7 @@ const GuestsTab = () => {
                 return (
                   <div
                     key={g.id}
-                    className="grid grid-cols-[1fr_1fr_140px_auto_auto] gap-2 items-center px-3 py-2.5 rounded-xl hover:bg-muted/40 transition-colors"
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_140px_110px_110px] gap-3 items-center px-3 py-2.5 rounded-xl hover:bg-muted/40 transition-colors"
                   >
                     {/* Name */}
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -420,15 +452,16 @@ const GuestsTab = () => {
                     </div>
 
                     {/* Status badge */}
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${
-                      g.checkedIn
-                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                        : g.status === 'WAITLISTED'
-                          ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
-                          : 'border-border text-muted-foreground'
-                    }`}>
-                      {g.checkedIn ? 'Checked In' : g.status}
-                    </span>
+                    <div className="flex items-center">
+                      {(() => {
+                        const statusBadge = formatGuestStatus(g);
+                        return (
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border whitespace-nowrap ${statusBadge.className}`}>
+                            {statusBadge.label}
+                          </span>
+                        );
+                      })()}
+                    </div>
 
                     {/* Actions */}
                     <div className="flex justify-end gap-1.5">
