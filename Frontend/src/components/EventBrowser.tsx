@@ -336,13 +336,13 @@ export const EventBrowser = ({
         className="mt-[26px] premium-glass-panel glass-sweep-fx rounded-[1.5rem] lg:rounded-full flex flex-col lg:flex-row items-center w-full z-20 lg:h-[60px]"
       >
         {/* Main Search */}
-        <div className="flex-1 flex items-center px-6 h-[52px] lg:h-full group relative w-full lg:w-auto">
+        <div className="lg:flex-1 shrink-0 flex items-center px-5 sm:px-6 h-[52px] lg:h-full group relative w-full lg:w-auto">
           <Search className="w-[18px] h-[18px] text-[color:var(--eb-ink-700)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search events, topics, venues..."
-            className="w-full h-full bg-transparent border-none outline-none pl-3 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)] transition-colors"
+            className="w-full h-full bg-transparent border-none outline-none focus-visible:outline-none pl-3 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)] transition-colors"
           />
           <div className="absolute inset-0 border-[1.5px] border-transparent group-focus-within:border-[#3B82F6]/30 rounded-[1.5rem] lg:rounded-full pointer-events-none transition-colors opacity-0 group-focus-within:opacity-100 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.05)]" />
         </div>
@@ -351,26 +351,26 @@ export const EventBrowser = ({
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Location */}
-        <div className="w-full lg:w-[190px] flex items-center px-5 h-[52px] lg:h-full group relative">
+        <div className="w-full lg:w-[190px] shrink-0 flex items-center px-5 h-[52px] lg:h-full group relative">
           <MapPin className="w-[18px] h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
           <input
             value={city}
             onChange={(e) => setCity(e.target.value)}
             placeholder="Location"
-            className="w-full h-full bg-transparent border-none outline-none pl-2.5 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)]"
+            className="w-full h-full bg-transparent border-none outline-none focus-visible:outline-none pl-2.5 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)]"
           />
         </div>
 
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Date */}
-        <div className="w-full lg:w-[170px] flex items-center px-5 h-[52px] lg:h-full group relative">
+        <div className="w-full lg:w-[170px] shrink-0 flex items-center px-5 h-[52px] lg:h-full group relative">
           <Calendar className="w-[18px] h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors mr-2" />
           <input
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="w-full h-full bg-transparent border-none outline-none text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-800)] cursor-pointer"
+            className="w-full h-full bg-transparent border-none outline-none focus-visible:outline-none text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-800)] cursor-pointer"
           />
         </div>
 
