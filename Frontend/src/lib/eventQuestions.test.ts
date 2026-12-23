@@ -19,10 +19,10 @@ const makeQuestion = (id: string, type: EventQuestion['type']): EventQuestion =>
 });
 
 describe('eventQuestions word limit helpers', () => {
-  it('distinguishes short answer (30 words) and long answer (300 words) limits', () => {
-    expect(SHORT_ANSWER_MAX_WORDS).toBe(30);
+  it('distinguishes short answer (50 words) and long answer (300 words) limits', () => {
+    expect(SHORT_ANSWER_MAX_WORDS).toBe(50);
     expect(LONG_ANSWER_MAX_WORDS).toBe(300);
-    expect(getQuestionWordLimit('TEXT')).toBe(30);
+    expect(getQuestionWordLimit('TEXT')).toBe(50);
     expect(getQuestionWordLimit('TEXTAREA')).toBe(300);
     expect(getQuestionWordLimit('YES_NO')).toBeNull();
     expect(getQuestionWordLimit('MULTIPLE_CHOICE')).toBeNull();
@@ -37,14 +37,14 @@ describe('eventQuestions word limit helpers', () => {
     ];
 
     const okAnswers = {
-      short: Array.from({ length: 30 }, (_, i) => `w${i}`).join(' '),
+      short: Array.from({ length: 50 }, (_, i) => `w${i}`).join(' '),
       long: Array.from({ length: 300 }, (_, i) => `w${i}`).join(' '),
       yn: 'Yes',
     };
     expect(wordLimitExceeded(questions, okAnswers)).toEqual([]);
 
     const badShort = {
-      short: Array.from({ length: 31 }, (_, i) => `w${i}`).join(' '),
+      short: Array.from({ length: 51 }, (_, i) => `w${i}`).join(' '),
       long: 'concise summary',
     };
     expect(wordLimitExceeded(questions, badShort).map((q) => q.id)).toEqual(['short']);

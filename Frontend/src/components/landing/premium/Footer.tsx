@@ -23,16 +23,16 @@ const COLUMNS: { title: string; links: { label: string; to: string; external?: b
 
 export default function Footer() {
   return (
-    <footer className="relative overflow-hidden bg-white px-5 pt-20">
+    <footer className="relative overflow-hidden bg-white px-4 pt-12 sm:px-5 md:pt-20">
       <div className="mx-auto max-w-[1180px]">
-        <div className="grid gap-12 md:grid-cols-[2fr_1fr_1fr]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[2fr_1fr_1fr] md:gap-12">
+          <div className="col-span-2 md:col-span-1">
             <Wordmark tone="dark" />
           </div>
           {COLUMNS.map((c) => (
             <div key={c.title}>
               <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-[#14171F]/70">{c.title}</div>
-              <ul className="mt-4 space-y-3">
+              <ul className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                 {c.links.map((l) => (
                   <li key={l.label}>
                     {l.external ? (
@@ -51,12 +51,12 @@ export default function Footer() {
           ))}
         </div>
 
-        <div className="mt-16 flex flex-col justify-between gap-2 border-t border-[#14171F]/[0.07] py-6 text-[13px] text-[#14171F]/70 sm:flex-row">
+        <div className="mt-10 flex flex-col justify-between gap-2 border-t border-[#14171F]/[0.07] py-5 text-[13px] text-[#14171F]/70 sm:mt-16 sm:flex-row sm:py-6">
           <span>© {new Date().getFullYear()} TapByWisein. All rights reserved.</span>
         </div>
       </div>
 
-      <div aria-hidden="true" className="lp-wordmark -mb-[0.12em] text-center text-[clamp(4rem,17.5vw,16rem)]">
+      <div aria-hidden="true" className="lp-wordmark -mb-[0.12em] whitespace-nowrap text-center text-[clamp(2.5rem,15.2vw,16rem)]">
         TapByWisein
       </div>
     </footer>

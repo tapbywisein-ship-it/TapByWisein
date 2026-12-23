@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/services/api';
+import { SHORT_ANSWER_MAX_WORDS } from '@/lib/eventQuestions';
 import type { EventQuestion, EventQuestionType } from '@/services/events.service';
 
 const create = (
@@ -99,7 +100,7 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
                 </p>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   {q.type === 'TEXT'
-                    ? 'Short answer · max 30 words'
+                    ? `Short answer · max ${SHORT_ANSWER_MAX_WORDS} words`
                     : q.type === 'TEXTAREA'
                       ? 'Long answer · max 300 words'
                       : q.type.replace('_', ' ').toLowerCase()}
@@ -135,7 +136,7 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
               onChange={(e) => setType(e.target.value as EventQuestionType)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm"
             >
-              <option value="TEXT">Short answer (max 30 words)</option>
+              <option value="TEXT">Short answer (max {SHORT_ANSWER_MAX_WORDS} words)</option>
               <option value="TEXTAREA">Long answer (max 300 words)</option>
               <option value="MULTIPLE_CHOICE">Multiple choice</option>
               <option value="YES_NO">Yes / No</option>

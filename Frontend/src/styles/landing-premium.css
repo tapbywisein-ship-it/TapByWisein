@@ -22,7 +22,7 @@
 /* Phones and portrait screens: the whole 16:9 frame, edge to edge, below the
    menu. Filling a tall screen would crop away both hands and the card. */
 .lp-hero { padding-top: 68px; }
-.lp-film { width: 100%; aspect-ratio: 16 / 9; }
+.lp-film { width: 100%; aspect-ratio: 16 / 9; background: #0a0e2e; }
 .lp-film-scrim { display: none; }
 @media (min-width: 640px) {
   .lp-hero { padding-top: 72px; }

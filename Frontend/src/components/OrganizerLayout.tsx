@@ -182,16 +182,16 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
       </aside>
 
       <div className="flex-1 md:ml-16 min-h-screen min-w-0 relative z-10">
-        <main className="p-1 sm:p-2 md:p-8 max-w-xwide mx-auto pb-8 sm:pb-12 md:pb-8">{children}</main>
+        <main className="px-3.5 pt-4 pb-24 sm:px-5 sm:pt-5 md:p-8 md:pb-8 max-w-xwide mx-auto">{children}</main>
       </div>
 
       {/* Mobile bottom nav */}
       <nav
         aria-label="Organizer Mobile Navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border shadow-[0_-4px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_16px_rgba(0,0,0,0.2)]"
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 4px)' }}
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 6px)' }}
       >
-        <div className="flex items-center justify-around px-1 py-0.5 max-w-md mx-auto">
+        <div className="flex items-center justify-around px-2 py-1.5 max-w-md mx-auto">
           {mobileNav.map((item) => {
             const active = location.pathname === item.path;
             const isNew = item.label === 'New';
@@ -199,7 +199,8 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex flex-col items-center justify-center min-w-[52px] min-h-[44px] py-1 px-1.5 rounded-xl transition-all ${
+                aria-label={isNew ? 'Create new event' : undefined}
+                className={`flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl transition-all ${
                   isNew
                     ? 'text-primary'
                     : active
@@ -208,13 +209,13 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
                 }`}
               >
                 {isNew ? (
-                  <div className="w-9 h-9 rounded-full bg-primary text-primary-foreground shadow-md shadow-primary/25 flex items-center justify-center -mt-3 border-2 border-background active:scale-90 transition-transform">
-                    <item.icon className="w-4.5 h-4.5 stroke-[2.5]" />
+                  <div className="w-10 h-10 rounded-full bg-[#1981FE] text-white shadow-md shadow-[#1981FE]/30 flex items-center justify-center active:scale-95 transition-transform">
+                    <item.icon className="w-5 h-5 stroke-[2.5]" />
                   </div>
                 ) : (
                   <>
-                    <item.icon className={`w-4.5 h-4.5 transition-transform ${active ? 'scale-110' : ''}`} />
-                    <span className="text-[10px] mt-0.5 leading-none tracking-tight">{item.label}</span>
+                    <item.icon className={`w-5 h-5 transition-transform ${active ? 'scale-105' : ''}`} />
+                    <span className="text-[11px] mt-1 leading-none tracking-tight">{item.label}</span>
                   </>
                 )}
               </Link>
@@ -224,10 +225,10 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
             type="button"
             onClick={() => setMoreOpen(true)}
             aria-label="More navigation"
-            className="flex flex-col items-center justify-center min-w-[52px] min-h-[44px] py-1 px-1.5 rounded-xl text-muted-foreground hover:text-foreground active:scale-95 transition-all"
+            className="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-muted-foreground hover:text-foreground active:scale-95 transition-all"
           >
-            <Menu className="w-4.5 h-4.5" />
-            <span className="text-[10px] mt-0.5 leading-none tracking-tight">More</span>
+            <Menu className="w-5 h-5" />
+            <span className="text-[11px] mt-1 leading-none tracking-tight">More</span>
           </button>
         </div>
       </nav>
@@ -237,7 +238,7 @@ export const OrganizerLayout = ({ children }: { children: ReactNode }) => {
         <div className="md:hidden fixed inset-0 z-[60]" onClick={() => setMoreOpen(false)}>
           <div className="absolute inset-0 bg-background/70 backdrop-blur-sm" aria-hidden />
           <div
-            className="absolute bottom-0 left-0 right-0 rounded-t-2xl border-t border-border bg-card shadow-card p-4"
+            className="absolute bottom-0 left-0 right-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-card p-4"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
             onClick={(e) => e.stopPropagation()}
           >

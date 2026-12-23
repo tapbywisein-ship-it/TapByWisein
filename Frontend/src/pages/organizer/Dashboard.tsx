@@ -63,18 +63,18 @@ const OrganizerDashboard = () => {
 
   return (
     <OrganizerLayout>
-      <div className="space-y-3.5 sm:space-y-6 pb-4 sm:pb-8">
+      <div className="space-y-4 sm:space-y-6 pb-4 sm:pb-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-semibold text-foreground tracking-tight break-words">
+            <h1 className="text-[22px] sm:text-2xl md:text-3xl font-semibold text-foreground tracking-tight leading-tight break-words">
               Welcome back, <span className="font-bold text-[#1981FE]">{displayName}</span>
             </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Your event performance at a glance</p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">Your event performance at a glance</p>
           </div>
-          <Button asChild size="sm" className="h-8.5 sm:h-9 px-3.5 sm:px-4 text-xs sm:text-sm rounded-lg sm:rounded-xl shrink-0 font-medium w-fit self-start sm:self-auto shadow-xs">
+          <Button asChild size="sm" className="h-9 px-4 text-xs sm:text-sm rounded-full shrink-0 font-semibold w-fit self-start sm:self-auto shadow-sm">
             <Link to="/organizer/events/create">
-              <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5" /> New Event
+              <Plus className="w-4 h-4 mr-1.5" /> New Event
             </Link>
           </Button>
         </div>
@@ -88,7 +88,7 @@ const OrganizerDashboard = () => {
         )}
 
         {/* Stats grid */}
-        <motion.div {...fade(0)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+        <motion.div {...fade(0)} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           {([
             { label: 'Total Events',   value: stats?.totalEvents   ?? 0, icon: Calendar,     fmt: (v: number) => String(v) },
             { label: 'Upcoming',       value: stats?.upcomingEvents ?? 0, icon: Zap,          fmt: (v: number) => String(v) },
@@ -97,14 +97,14 @@ const OrganizerDashboard = () => {
             { label: 'Check-In Rate',  value: stats?.checkInRate    ?? 0, icon: CheckCircle2, fmt: (v: number) => `${v}%` },
             { label: 'Leads',          value: stats?.totalLeads     ?? 0, icon: BarChart3,    fmt: (v: number) => String(v) },
           ] as const).map(({ label, value, icon: Icon, fmt }) => (
-            <Surface key={label} padding="none" className="text-center p-2.5 sm:p-4 rounded-xl sm:rounded-2xl flex flex-col justify-center min-h-[76px] sm:min-h-[92px]">
-              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground mx-auto mb-1 sm:mb-1.5" />
+            <Surface key={label} padding="none" className="text-center p-3.5 sm:p-4 rounded-2xl flex flex-col justify-center min-h-[88px] sm:min-h-[96px]">
+              <Icon className="w-4 h-4 text-muted-foreground mx-auto mb-1.5" />
               {isLoading ? (
-                <div className="h-5 sm:h-7 bg-muted/50 rounded animate-pulse mb-1 mx-auto w-10 sm:w-12" />
+                <div className="h-6 sm:h-7 bg-muted/50 rounded animate-pulse mb-1 mx-auto w-12" />
               ) : (
-                <p className="text-lg sm:text-2xl font-bold text-foreground mb-0.5 tracking-tight leading-none">{fmt(value)}</p>
+                <p className="text-xl sm:text-2xl font-bold text-foreground mb-0.5 tracking-tight leading-none">{fmt(value)}</p>
               )}
-              <p className="text-[10px] sm:text-[11px] text-muted-foreground font-medium mt-0.5">{label}</p>
+              <p className="text-[11px] text-muted-foreground font-medium mt-0.5">{label}</p>
             </Surface>
           ))}
         </motion.div>
@@ -131,33 +131,33 @@ const OrganizerDashboard = () => {
                   <div className="h-9 bg-muted/60 rounded-full mt-3" />
                 </Surface>
               ) : (
-                <Surface className="p-3 sm:p-5 border border-border shadow-sm rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-4 bg-card h-full flex flex-col justify-between">
+                <Surface className="p-4 sm:p-5 border border-border shadow-sm rounded-2xl space-y-3 sm:space-y-4 bg-card h-full flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between mb-2 sm:mb-3">
-                      <div className="flex items-center gap-1.5 sm:gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" />
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-muted-foreground">Profile Setup</span>
+                    <div className="flex items-center justify-between mb-2.5 sm:mb-3">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-primary" />
+                        <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-muted-foreground">Profile Setup</span>
                       </div>
-                      <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                         {completedCount}/{totalCount} Completed
                       </span>
                     </div>
-                    <div className="h-px bg-border/60 mb-2 sm:mb-3" />
+                    <div className="h-px bg-border/60 mb-2.5 sm:mb-3" />
                     {/* Scrollable list of pending items */}
-                    <div className="max-h-36 sm:max-h-40 overflow-y-auto pr-1 space-y-1.5 sm:space-y-2.5">
+                    <div className="max-h-40 overflow-y-auto pr-1 space-y-2.5">
                       {checklistItems.filter(i => !i.done).map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between gap-2 text-xs py-0.5">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Circle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-muted-foreground/40 flex-shrink-0" />
+                        <div key={idx} className="flex items-center justify-between gap-2 py-0.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Circle className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0" />
                             <span className="truncate text-xs sm:text-sm text-foreground font-medium">{item.label}</span>
                           </div>
-                          <Link to={item.to} className="text-[11px] sm:text-xs font-semibold text-primary hover:underline flex-shrink-0">{item.action}</Link>
+                          <Link to={item.to} className="text-xs font-semibold text-primary hover:underline flex-shrink-0">{item.action}</Link>
                         </div>
                       ))}
                     </div>
                   </div>
-                  <Button asChild className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-full h-8 sm:h-10 text-xs sm:text-sm shadow-sm mt-1.5 sm:mt-3">
-                    <Link to="/profile" className="flex items-center justify-center gap-1.5">Complete profile <ArrowRight className="w-3.5 h-3.5" /></Link>
+                  <Button asChild className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-full h-10 text-xs sm:text-sm shadow-sm mt-2 sm:mt-3">
+                    <Link to="/profile" className="flex items-center justify-center gap-1.5">Complete profile <ArrowRight className="w-4 h-4" /></Link>
                   </Button>
                 </Surface>
               )}
@@ -175,20 +175,20 @@ const OrganizerDashboard = () => {
                 </div>
               </Surface>
             ) : (
-              <Surface className="p-3 sm:p-5 border border-border shadow-sm rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-4 bg-card h-full flex flex-col justify-between">
+              <Surface className="p-4 sm:p-5 border border-border shadow-sm rounded-2xl space-y-3 sm:space-y-4 bg-card h-full flex flex-col justify-between">
                 <div>
-                  <span className="section-label block mb-1.5 sm:mb-3 font-semibold text-xs sm:text-sm text-foreground">Quick Actions</span>
-                  <div className="space-y-1 sm:space-y-2">
+                  <span className="section-label block mb-2.5 sm:mb-3 font-bold text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground">Quick Actions</span>
+                  <div className="space-y-1.5 sm:space-y-2">
                     {ORGANIZER_QUICK_ACTIONS.map(({ label, to, icon: Icon, desc }) => (
-                      <Link key={to} to={to} className="flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl hover:bg-muted/60 transition-all border border-transparent hover:border-border/60 group">
-                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors flex-shrink-0">
-                          <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <Link key={to} to={to} className="flex items-center gap-3 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl hover:bg-muted/60 transition-all border border-transparent hover:border-border/60 group">
+                        <div className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors flex-shrink-0">
+                          <Icon className="w-4 h-4" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs sm:text-sm font-semibold text-foreground leading-tight group-hover:text-primary transition-colors">{label}</p>
-                          <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate mt-0.5">{desc}</p>
+                          <p className="text-sm font-semibold text-foreground leading-tight group-hover:text-primary transition-colors">{label}</p>
+                          <p className="text-[11px] sm:text-xs text-muted-foreground truncate mt-0.5">{desc}</p>
                         </div>
-                        <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground/50 group-hover:text-foreground group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                        <ChevronRight className="w-4 h-4 text-muted-foreground/50 group-hover:text-foreground group-hover:translate-x-0.5 transition-all flex-shrink-0" />
                       </Link>
                     ))}
                   </div>

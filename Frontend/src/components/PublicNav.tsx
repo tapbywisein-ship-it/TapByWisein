@@ -26,10 +26,10 @@ export function PublicNav({ loginFrom }: { loginFrom?: string }) {
 
   const links = (
     <>
-      <Link to="/discover" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Discover</Link>
+      <Link to="/discover" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground py-1.5 md:py-0" onClick={() => setOpen(false)}>Discover</Link>
       {/* TEMP DISABLED: Communities page */}
       {/* <Link to="/communities" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Communities</Link> */}
-      <Link to="/ambassadors" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Ambassadors</Link>
+      <Link to="/ambassadors" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground py-1.5 md:py-0" onClick={() => setOpen(false)}>Ambassadors</Link>
       {/* TEMP DISABLED: Plans page, re-enable when paid plans launch */}
       {/* <Link to="/pricing" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground" onClick={() => setOpen(false)}>Pricing</Link> */}
     </>
@@ -37,14 +37,15 @@ export function PublicNav({ loginFrom }: { loginFrom?: string }) {
 
   const cta = isAuthenticated ? (
     <Button variant="outline" size="sm" asChild>
-      <Link to={dashPath}>Dashboard</Link>
+      <Link to={dashPath} onClick={() => setOpen(false)}>Dashboard</Link>
     </Button>
   ) : (
     <>
       <Link 
         to="/login" 
         state={loginState} 
-        className="text-sm font-semibold text-[#343A40] hover:text-[#212529] px-3 py-1.5 transition-colors"
+        onClick={() => setOpen(false)}
+        className="text-sm font-semibold text-[#343A40] hover:text-[#212529] px-3 py-2 md:py-1.5 transition-colors"
       >
         Sign in
       </Link>
@@ -66,23 +67,24 @@ export function PublicNav({ loginFrom }: { loginFrom?: string }) {
   return (
     <header className="border-b border-[#DEE2E6] bg-white/70 backdrop-blur-md sticky top-0 z-40">
       <div className="max-w-xwide mx-auto px-4 h-14 flex items-center justify-between">
-        <div className="hover:opacity-90 transition-opacity">
+        <div className="hover:opacity-90 transition-opacity shrink-0">
           <Logo />
         </div>
         <div className="hidden md:flex items-center gap-6">{links}</div>
         <div className="hidden md:flex items-center gap-2">{cta}</div>
         <button
-          className="md:hidden -mr-2.5 p-2.5 text-foreground"
+          className="md:hidden -mr-2 p-2.5 text-foreground rounded-md"
           aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
       {open && (
-        <div className="md:hidden px-4 py-4 border-t border-[#DEE2E6] flex flex-col gap-4 bg-[#F8F9FA]">
+        <div className="md:hidden px-4 py-3 border-t border-[#DEE2E6] flex flex-col gap-2 bg-[#F8F9FA]">
           {links}
-          <div className="flex items-center gap-2">{cta}</div>
+          <div className="flex items-center gap-2 pt-2 mt-1 border-t border-[#DEE2E6]">{cta}</div>
         </div>
       )}
     </header>

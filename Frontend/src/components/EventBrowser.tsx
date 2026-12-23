@@ -312,7 +312,7 @@ export const EventBrowser = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, ease: [0.25, 0.1, 0.25, 1] }}
-          className="font-black uppercase wordmark-premium mb-1 w-max"
+          className="font-black uppercase wordmark-premium mb-1 w-max max-w-full"
           style={{ fontSize: 'clamp(2.2rem, 4vw, 3rem)', letterSpacing: '0.08em', paddingBottom: '0.1em' }}
         >
           BYWISEIN
@@ -377,14 +377,14 @@ export const EventBrowser = ({
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Price Toggles */}
-        <div className="flex items-center px-2 py-2 lg:py-0 h-[56px] lg:h-full w-full lg:w-auto">
+        <div className="flex items-center gap-1 px-2 py-2 lg:py-0 h-[56px] lg:h-full w-full lg:w-auto">
           {(['', 'free', 'paid'] as const).map((p) => {
             const active = priceFilter === p;
             return (
               <button
                 key={p || 'all'}
                 onClick={() => setPriceFilter(p)}
-                className={`flex-1 lg:flex-none px-[22px] py-[10px] text-[13px] font-[600] rounded-full transition-all ${
+                className={`flex-1 lg:flex-none px-3 sm:px-[22px] py-[10px] text-[13px] font-[600] rounded-full transition-all ${
                   active 
                     ? 'bg-gradient-to-b from-[#3B82F6] to-[#2563EB] text-white shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-[#1D4ED8]' 
                     : 'text-[color:var(--eb-ink-700)] hover:text-[color:var(--eb-ink-900)] hover:bg-[color:var(--eb-surface)] border border-transparent'
@@ -449,7 +449,7 @@ export const EventBrowser = ({
                 <Link
                   key={r.id}
                   to={`/event/${r.eventId}`}
-                  className="premium-glass-card snap-start shrink-0 w-[260px] flex items-center gap-3 p-[10px] rounded-[16px]"
+                  className="premium-glass-card snap-start shrink-0 w-[260px] max-w-[82vw] flex items-center gap-3 p-[10px] rounded-[16px]"
                 >
                   <div className="w-[56px] h-[56px] rounded-[12px] overflow-hidden shrink-0 bg-[color:var(--eb-muted-bg)]">
                     {ev.coverImage ? (
@@ -475,29 +475,31 @@ export const EventBrowser = ({
 
       {/* 4. EVENTS SECTION - Fixed spacing: mt-[34px] */}
       <div className="mt-[34px] relative z-10">
-        <div className="flex items-center gap-4 mb-[18px] px-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-4 mb-[18px] px-1">
           <h2 className="text-[12px] font-[700] text-[color:var(--eb-ink-800)] tracking-[0.14em] uppercase whitespace-nowrap flex items-center">
             {selectedCategory ? `${CATEGORIES.find((c) => c.id === selectedCategory)?.label ?? selectedCategory} Events` : 'All Events'}
             <span className="text-[color:var(--eb-ink-400)] ml-[6px] font-[600]">{isLoading ? null : `(${events.length})`}</span>
           </h2>
-          <div className="h-px flex-1 bg-gradient-to-r from-[color:var(--eb-line-soft)] to-transparent" />
-          {isAuthenticated && (
-            <button
-              onClick={() => setSavedOnly((s) => !s)}
-              aria-pressed={savedOnly}
-              className={`premium-glass-chip flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-[600] whitespace-nowrap ${
-                savedOnly ? 'text-[#2563EB] border-[#3B82F6]/40' : 'text-[color:var(--eb-ink-700)]'
-              }`}
-            >
-              <Bookmark className={`w-[13px] h-[13px] ${savedOnly ? 'fill-current' : ''}`} />
-              Saved
-            </button>
-          )}
-          {hasFilters && (
-            <button onClick={clearAll} className="text-[12px] font-[600] text-[#2563EB] hover:text-[#1D4ED8] tracking-[0.05em] uppercase transition-colors whitespace-nowrap">
-              Clear filters
-            </button>
-          )}
+          <div className="hidden sm:block h-px flex-1 bg-gradient-to-r from-[color:var(--eb-line-soft)] to-transparent" />
+          <div className="flex items-center gap-3 ml-auto sm:ml-0">
+            {isAuthenticated && (
+              <button
+                onClick={() => setSavedOnly((s) => !s)}
+                aria-pressed={savedOnly}
+                className={`premium-glass-chip flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-[600] whitespace-nowrap ${
+                  savedOnly ? 'text-[#2563EB] border-[#3B82F6]/40' : 'text-[color:var(--eb-ink-700)]'
+                }`}
+              >
+                <Bookmark className={`w-[13px] h-[13px] ${savedOnly ? 'fill-current' : ''}`} />
+                Saved
+              </button>
+            )}
+            {hasFilters && (
+              <button onClick={clearAll} className="text-[12px] font-[600] text-[#2563EB] hover:text-[#1D4ED8] tracking-[0.05em] uppercase transition-colors whitespace-nowrap">
+                Clear filters
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Loading */}
@@ -511,7 +513,7 @@ export const EventBrowser = ({
 
         {/* Compact Glass Error */}
         {isError && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="premium-glass-card p-[16px] rounded-[16px] max-w-lg flex items-center justify-between border-l-4 border-l-[#EF4444]">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="premium-glass-card p-[16px] rounded-[16px] max-w-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-4 border-l-[#EF4444]">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-[18px] h-[18px] text-[#EF4444] shrink-0" />
               <div>
@@ -598,7 +600,7 @@ export const EventBrowser = ({
                       </Link>
 
                       {/* Content Area */}
-                      <div className="p-5 flex flex-col flex-1 bg-transparent z-20">
+                      <div className="p-4 sm:p-5 flex flex-col flex-1 bg-transparent z-20">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="flex-1 min-w-0 text-[18px] font-[700] text-[color:var(--eb-ink-900)] leading-[1.3]">
                             <Link
@@ -640,17 +642,17 @@ export const EventBrowser = ({
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between pt-[14px] mt-[14px] border-t border-[color:var(--eb-line-soft)]">
-                          <div className="flex items-center gap-[8px] min-w-0">
+                        <div className="flex items-center justify-between gap-3 pt-[14px] mt-[14px] border-t border-[color:var(--eb-line-soft)]">
+                          <div className="flex items-center gap-[8px] min-w-0 flex-1">
                             <div className="w-[22px] h-[22px] rounded-full bg-[color:var(--eb-surface)] border border-[color:var(--eb-border)] flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                               {organizerName ? <span className="text-[11px] font-[700] text-[color:var(--eb-ink-700)]">{organizerName.charAt(0).toUpperCase()}</span> : <Users className="w-[12px] h-[12px] text-[color:var(--eb-ink-400)]" />}
                             </div>
-                            <span className="text-[13px] font-[500] text-[color:var(--eb-ink-500)] truncate max-w-[120px]">
+                            <span className="text-[13px] font-[500] text-[color:var(--eb-ink-500)] truncate">
                               {organizerName || 'Organizer'}
                             </span>
                           </div>
 
-                          <span className="text-[14px] font-[700] text-[color:var(--eb-ink-900)]">
+                          <span className="text-[14px] font-[700] text-[color:var(--eb-ink-900)] shrink-0">
                             {price}
                           </span>
                         </div>

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const SHORT_ANSWER_MAX_WORDS = 30;
+export const SHORT_ANSWER_MAX_WORDS = 50;
 export const LONG_ANSWER_MAX_WORDS = 300;
 
 const locationSchema = z.object({

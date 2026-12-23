@@ -425,7 +425,7 @@ const EventDetailUnified = () => {
           </div>
         ) : (
           <div
-            className="aspect-[16/9] w-full rounded-card overflow-hidden border border-border"
+            className="h-28 sm:h-36 w-full rounded-card overflow-hidden border border-border"
             style={{ background: getTheme(event.theme).bannerGradient }}
             role="img"
             aria-label={`Default cover for ${event.title}`}
@@ -477,7 +477,7 @@ const EventDetailUnified = () => {
                 {dayLabel}
               </div>
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="font-medium text-foreground">
                 {startDate.toLocaleDateString('en-US', {
                   weekday: 'long',
@@ -508,8 +508,8 @@ const EventDetailUnified = () => {
               <div className="flex-shrink-0 w-12 h-12 rounded-md border border-border bg-muted flex items-center justify-center">
                 <MapPin className="w-4 h-4 text-muted-foreground" />
               </div>
-              <div>
-                <p className="font-medium text-foreground">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-foreground break-words">
                   {event.address || event.city}
                 </p>
                 {event.address && event.city && (
@@ -524,7 +524,7 @@ const EventDetailUnified = () => {
               <div className="flex-shrink-0 w-12 h-12 rounded-md border border-border bg-muted flex items-center justify-center">
                 <Globe className="w-4 h-4 text-muted-foreground" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">Online event</p>
                 {isRegistered && event.meetingUrl ? (
                   <a
@@ -586,10 +586,10 @@ const EventDetailUnified = () => {
               {tiers.map((t) => (
                 <div
                   key={t.id}
-                  className="flex items-center justify-between text-sm"
+                  className="flex items-center justify-between gap-2 text-sm"
                 >
-                  <span className="text-muted-foreground">{t.name}</span>
-                  <span className="font-medium text-foreground">{t.priceLabel}</span>
+                  <span className="text-muted-foreground min-w-0 truncate">{t.name}</span>
+                  <span className="font-medium text-foreground shrink-0">{t.priceLabel}</span>
                 </div>
               ))}
             </div>
@@ -616,17 +616,17 @@ const EventDetailUnified = () => {
                           : 'border-border hover:border-primary/40'
                     }`}
                   >
-                    <span className="flex items-center justify-between">
-                      <span className="flex items-center gap-2">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 min-w-0">
                         <span
                           className={`h-3.5 w-3.5 rounded-full border flex-shrink-0 ${selected && !soldOut ? 'border-primary bg-primary' : 'border-muted-foreground'}`}
                         />
-                        <span className="text-foreground">{t.name}</span>
+                        <span className="text-foreground truncate">{t.name}</span>
                       </span>
                       {soldOut ? (
-                        <span className="text-xs font-semibold text-rose-600">Sold out</span>
+                        <span className="text-xs font-semibold text-rose-600 shrink-0">Sold out</span>
                       ) : (
-                        <span className="font-semibold text-foreground">{t.priceLabel}</span>
+                        <span className="font-semibold text-foreground shrink-0">{t.priceLabel}</span>
                       )}
                     </span>
                     {Boolean(t.benefits && t.benefits.length > 0) && (

@@ -56,9 +56,9 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
       onClick={(e) => e.target === e.currentTarget && !registerMutation.isPending && onClose()}
     >
       <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} className="w-full max-w-md">
-        <div className="relative rounded-2xl p-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-white/80 dark:border-white/15 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="relative rounded-2xl p-4 sm:p-5 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-white/80 dark:border-white/15 shadow-2xl max-h-[90dvh] overflow-y-auto">
           {!registerMutation.isPending && (
-            <button onClick={onClose} aria-label="Close" className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white">
+            <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 p-1.5 rounded-full text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white">
               <X className="w-5 h-5" />
             </button>
           )}
@@ -68,7 +68,7 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
               <motion.div key="confirm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <Ticket className="w-8 h-8 text-primary mb-3" />
                 <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">Register for</p>
-                <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-5 leading-snug break-words">
+                <h2 className="text-xl sm:text-2xl font-bold text-neutral-900 dark:text-white mb-5 leading-snug break-words pr-6">
                   {event.title}
                 </h2>
                 <div className="space-y-2.5 mb-6">

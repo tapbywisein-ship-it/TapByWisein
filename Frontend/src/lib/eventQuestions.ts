@@ -1,6 +1,6 @@
 import type { EventQuestion, EventQuestionType } from '@/services/events.service';
 
-export const SHORT_ANSWER_MAX_WORDS = 30;
+export const SHORT_ANSWER_MAX_WORDS = 50;
 export const LONG_ANSWER_MAX_WORDS = 300;
 
 /** Answers as typed in the form, keyed by question id. */
