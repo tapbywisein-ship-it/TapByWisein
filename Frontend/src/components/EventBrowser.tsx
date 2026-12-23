@@ -557,7 +557,7 @@ export const EventBrowser = ({
               const isRegistered = e.registrationStatus === 'REGISTERED' || e.registrationStatus === 'ATTENDED';
               const isWaitlisted = e.registrationStatus === 'WAITLISTED';
               const isPending = e.registrationStatus === 'PENDING_APPROVAL';
-              const isFull = e.registeredCount !== undefined && e.registeredCount >= e.capacity;
+              const isFull = e.capacity > 0 && e.registeredCount !== undefined && e.registeredCount >= e.capacity;
               const { closed, label: daysLeftLabel, urgent } = registrationCountdown(e.startDate, e.registrationDeadline);
               const quietPill = 'px-[14px] py-[7px] rounded-full text-[12px] font-[600] bg-[color:var(--eb-surface)] text-[color:var(--eb-ink-400)] border border-[color:var(--eb-border)]';
 
@@ -628,7 +628,12 @@ export const EventBrowser = ({
                         {/* Guests + days left to register */}
                         <div className="flex flex-wrap items-center justify-between gap-2 mt-[12px] text-[12px] font-[500] text-[color:var(--eb-ink-500)]">
                           <span className="flex items-center gap-[5px] whitespace-nowrap">
-                            <Users className="w-[13px] h-[13px] shrink-0" /> <span>{e.registeredCount ?? 0}/{e.capacity} attending</span>
+                            <Users className="w-[13px] h-[13px] shrink-0" />
+                            <span>
+                              {e.capacity > 0
+                                ? `${e.registeredCount ?? 0}/${e.capacity} attending`
+                                : `${e.registeredCount ?? 0} attending · Unlimited`}
+                            </span>
                           </span>
                           <span className={`flex items-center gap-[5px] whitespace-nowrap ${urgent ? 'text-[#D97706] font-[600]' : ''}`}>
                             <Clock className="w-[13px] h-[13px] shrink-0" /> {daysLeftLabel}

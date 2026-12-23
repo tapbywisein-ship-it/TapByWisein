@@ -5,7 +5,14 @@ import { assertEntitled, entitlements } from '@config/entitlements';
 import { NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '@utils/errors';
 import { parsePaginationQuery, buildPaginationMeta } from '@utils/pagination';
 import { SCORE_VALUES } from '@config/constants';
-import { CreateEventDto, UpdateEventDto, SearchEventsDto, RsvpGuestDto } from './events.validation';
+import {
+  CreateEventDto,
+  UpdateEventDto,
+  SearchEventsDto,
+  RsvpGuestDto,
+  SHORT_ANSWER_MAX_WORDS,
+  LONG_ANSWER_MAX_WORDS,
+} from './events.validation';
 import { sendEmail, eventRsvpConfirmationEmail, escapeHtml } from '@utils/email';
 import { resolveEventEmailContent } from '@utils/eventEmailTemplates';
 import { env } from '@config/env';
@@ -133,7 +140,7 @@ export class EventsService {
     if (
       opts.capacity !== undefined &&
       Number.isFinite(ent.maxAttendeesPerEvent) &&
-      opts.capacity > ent.maxAttendeesPerEvent
+      (opts.capacity === 0 || opts.capacity > ent.maxAttendeesPerEvent)
     ) {
       throw new BadRequestError(
         `Your plan allows up to ${ent.maxAttendeesPerEvent} attendees per event. Upgrade for more.`
@@ -592,7 +599,7 @@ export class EventsService {
       events: events.map((e) => ({
         ...withoutPrivateEventFields(e),
         registeredCount: e._count.registrations,
-        spotsLeft: Math.max(0, e.capacity - e._count.registrations),
+        spotsLeft: e.capacity > 0 ? Math.max(0, e.capacity - e._count.registrations) : null,
         registrationStatus: regByEvent.get(e.id) ?? null,
       })),
       pagination: buildPaginationMeta(total, pagination.page, pagination.limit),
@@ -603,7 +610,7 @@ export class EventsService {
    * Checks the answers to the host's questions before anything is saved, and
    * returns the ones to store (known questions, non-empty answers).
    * Throws if a required question is unanswered, including when no answers
-   * were sent at all.
+   * were sent at all, or if a short/long answer exceeds its word limit.
    */
   private async validateRegistrationAnswers(
     eventId: string,
@@ -626,10 +633,28 @@ export class EventsService {
     if (given.length === 0) return [];
     const questions = await prisma.eventQuestion.findMany({
       where: { eventId, id: { in: given.map((a) => a.questionId) } },
-      select: { id: true },
+      select: { id: true, prompt: true, type: true },
     });
-    const validIds = new Set(questions.map((q) => q.id));
-    return given.filter((a) => validIds.has(a.questionId));
+    const questionById = new Map(questions.map((q) => [q.id, q]));
+    const filtered = given.filter((a) => questionById.has(a.questionId));
+
+    for (const item of filtered) {
+      const q = questionById.get(item.questionId);
+      if (!q?.type) continue;
+      const wordCount = item.answer.trim().split(/\s+/).filter(Boolean).length;
+      if (q.type === 'TEXT' && wordCount > SHORT_ANSWER_MAX_WORDS) {
+        throw new BadRequestError(
+          `Answer for "${q.prompt ?? 'Short answer'}" exceeds the ${SHORT_ANSWER_MAX_WORDS}-word limit (${wordCount} words).`
+        );
+      }
+      if (q.type === 'TEXTAREA' && wordCount > LONG_ANSWER_MAX_WORDS) {
+        throw new BadRequestError(
+          `Answer for "${q.prompt ?? 'Long answer'}" exceeds the ${LONG_ANSWER_MAX_WORDS}-word limit (${wordCount} words).`
+        );
+      }
+    }
+
+    return filtered;
   }
 
   private async saveRegistrationAnswers(
@@ -691,10 +716,10 @@ export class EventsService {
     // you) and only when some answers were sent (so sending none skipped it).
     const validAnswers = await this.validateRegistrationAnswers(eventId, answers);
 
-    // Capacity guard. To prevent overselling under concurrent RSVPs we hold a
+    // Capacity guard (0 = unlimited). To prevent overselling under concurrent RSVPs we hold a
     // Postgres advisory lock for the event id while we check the count and
     // create the registration row; pg_advisory_xact_lock is released on COMMIT.
-    if (event._count.registrations >= event.capacity && !requiresApproval) {
+    if (event.capacity > 0 && event._count.registrations >= event.capacity && !requiresApproval) {
       // Add to waitlist instead — no capacity check needed, waitlist is unbounded.
       const registration = await prisma.eventRegistration.create({
         data: { eventId, userId, status: 'WAITLISTED', referredByAmbassadorId },
@@ -760,7 +785,7 @@ export class EventsService {
       const currentCount = await tx.eventRegistration.count({
         where: { eventId, status: { notIn: ['CANCELLED', 'PENDING_APPROVAL'] } },
       });
-      if (!requiresApproval && currentCount >= event.capacity) {
+      if (!requiresApproval && event.capacity > 0 && currentCount >= event.capacity) {
         return tx.eventRegistration.create({
           data: { eventId, userId, status: 'WAITLISTED', referredByAmbassadorId },
         });
@@ -2444,47 +2469,101 @@ export class EventsService {
   async duplicateEvent(eventId: string, organizerId: string) {
     const src = await prisma.event.findFirst({
       where: { id: eventId, organizerId, deletedAt: null },
+      include: {
+        questions: { orderBy: { position: 'asc' } },
+        speakers: { orderBy: { position: 'asc' } },
+        agendaItems: { orderBy: { startsAt: 'asc' } },
+      },
     });
     if (!src) throw new NotFoundError('Event');
 
-    const title = `${src.title} (copy)`;
+    const title = `${src.title} (Copy)`;
     let slug = `${this.slugify(title)}-${Date.now().toString(36)}`;
 
     for (let attempt = 0; attempt < 5; attempt++) {
       try {
-        return await prisma.event.create({
-          data: {
-            organizerId,
-            organizerName: src.organizerName,
-            organizerCompany: src.organizerCompany,
-            title,
-            slug,
-            description: src.description,
-            startDate: src.startDate,
-            endDate: src.endDate,
-            locationType: src.locationType,
-            address: src.address,
-            city: src.city,
-            state: src.state,
-            country: src.country,
-            pincode: src.pincode,
-            meetingUrl: src.meetingUrl,
-            capacity: src.capacity,
-            ticketPrice: src.ticketPrice,
-            ticketTypes: src.ticketTypes ?? undefined,
-            emailTemplates: src.emailTemplates ?? undefined,
-            coverImage: src.coverImage,
-            tags: src.tags,
-            category: src.category,
-            theme: src.theme,
-            requiresApproval: src.requiresApproval,
-            waitlistEnabled: src.waitlistEnabled,
-            visibility: src.visibility,
-            timezone: src.timezone,
-            registrationDeadline: src.registrationDeadline,
-            communityId: src.communityId,
-            status: 'DRAFT',
-          },
+        return await prisma.$transaction(async (tx) => {
+          const cloned = await tx.event.create({
+            data: {
+              organizerId,
+              organizerName: src.organizerName,
+              organizerCompany: src.organizerCompany,
+              title,
+              slug,
+              description: src.description,
+              startDate: src.startDate,
+              endDate: src.endDate,
+              locationType: src.locationType,
+              address: src.address,
+              city: src.city,
+              state: src.state,
+              country: src.country,
+              pincode: src.pincode,
+              meetingUrl: src.meetingUrl,
+              latitude: src.latitude,
+              longitude: src.longitude,
+              placeId: src.placeId,
+              capacity: src.capacity,
+              ticketPrice: src.ticketPrice,
+              ticketTypes: src.ticketTypes ?? undefined,
+              emailTemplates: src.emailTemplates ?? undefined,
+              coverImage: src.coverImage,
+              tags: src.tags,
+              category: src.category,
+              theme: src.theme,
+              requiresApproval: src.requiresApproval,
+              waitlistEnabled: src.waitlistEnabled,
+              visibility: src.visibility,
+              timezone: src.timezone,
+              registrationDeadline: src.registrationDeadline,
+              communityId: src.communityId,
+              status: 'DRAFT',
+            },
+          });
+
+          const speakerIdMap = new Map<string, string>();
+          for (const sp of src.speakers) {
+            const created = await tx.eventSpeaker.create({
+              data: {
+                eventId: cloned.id,
+                name: sp.name,
+                title: sp.title,
+                company: sp.company,
+                bio: sp.bio,
+                avatar: sp.avatar,
+                position: sp.position,
+              },
+            });
+            speakerIdMap.set(sp.id, created.id);
+          }
+
+          for (const item of src.agendaItems) {
+            await tx.eventAgendaItem.create({
+              data: {
+                eventId: cloned.id,
+                startsAt: item.startsAt,
+                endsAt: item.endsAt,
+                title: item.title,
+                description: item.description,
+                speakerId: item.speakerId ? (speakerIdMap.get(item.speakerId) ?? null) : null,
+              },
+            });
+          }
+
+          for (const q of src.questions) {
+            await tx.eventQuestion.create({
+              data: {
+                eventId: cloned.id,
+                prompt: q.prompt,
+                type: q.type,
+                options: q.options ?? undefined,
+                required: q.required,
+                position: q.position,
+              },
+            });
+          }
+
+          return cloned;
         });
       } catch (err) {
         if ((err as { code?: string }).code === 'P2002' && attempt < 4) {

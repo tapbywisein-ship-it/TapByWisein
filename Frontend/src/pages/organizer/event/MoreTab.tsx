@@ -65,7 +65,7 @@ const MoreTab = () => {
       const { data } = await organizerService.duplicateEvent(id);
       await queryClient.invalidateQueries({ queryKey: ['organizer', 'events'] });
       toast.success('Event duplicated as draft');
-      navigate(`/organizer/events/${data.id}/manage`);
+      navigate(`/organizer/events/${data.id}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not duplicate event');
     } finally {

@@ -115,6 +115,58 @@ describe('registerForEvent and the host\'s questions', () => {
     expect(prisma.registrationAnswer.createMany).toHaveBeenCalledTimes(1);
   });
 
+  it('rejects a short-answer (TEXT) response that exceeds 30 words', async () => {
+    setUp();
+    prisma.eventQuestion.findMany.mockImplementation(async (args: any) =>
+      args.where.required
+        ? [{ id: 'q-short', prompt: 'Your bio?' }]
+        : [{ id: 'q-short', prompt: 'Your bio?', type: 'TEXT' }]
+    );
+    const over30Words = Array.from({ length: 31 }, (_, i) => `word${i}`).join(' ');
+    await expect(
+      eventsService.registerForEvent(EVENT_ID, USER_ID, [{ questionId: 'q-short', answer: over30Words }])
+    ).rejects.toThrow('exceeds the 30-word limit');
+    expect(prisma.eventRegistration.create).not.toHaveBeenCalled();
+  });
+
+  it('allows up to 300 words for a long-answer (TEXTAREA) response and rejects over 300 words', async () => {
+    setUp();
+    prisma.eventQuestion.findMany.mockImplementation(async (args: any) =>
+      args.where.required
+        ? [{ id: 'q-long', prompt: 'Tell us more' }]
+        : [{ id: 'q-long', prompt: 'Tell us more', type: 'TEXTAREA' }]
+    );
+    const exact100Words = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ');
+    const ok = await eventsService.registerForEvent(EVENT_ID, USER_ID, [
+      { questionId: 'q-long', answer: exact100Words },
+    ]);
+    expect(ok.registration.status).toBe('REGISTERED');
+
+    const over300Words = Array.from({ length: 301 }, (_, i) => `word${i}`).join(' ');
+    await expect(
+      eventsService.registerForEvent(EVENT_ID, USER_ID, [{ questionId: 'q-long', answer: over300Words }])
+    ).rejects.toThrow('exceeds the 300-word limit');
+  });
+
+  it('treats capacity=0 as unlimited and registers directly instead of waitlisting', async () => {
+    setUp();
+    prisma.event.findFirst.mockResolvedValue({
+      id: EVENT_ID,
+      title: 'Unlimited Demo',
+      organizerId: 'org-1',
+      capacity: 0,
+      requiresApproval: false,
+      ticketTiers: null,
+      price: 0,
+      _count: { registrations: 500 },
+    });
+    prisma.eventRegistration.count.mockResolvedValue(500);
+    const result = await eventsService.registerForEvent(EVENT_ID, USER_ID, [
+      { questionId: 'q-required', answer: 'Acme' },
+    ]);
+    expect(result.registration.status).toBe('REGISTERED');
+  });
+
 });
 
 describe('guest RSVP and the host\'s questions', () => {

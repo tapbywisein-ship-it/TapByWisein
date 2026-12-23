@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Calendar, CheckCircle2, Clock, MapPin, Tag, Ticket, Users, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EventQuestionsForm } from '@/components/EventQuestionsForm';
-import { toAnswerList, unansweredRequired, type AnswerMap } from '@/lib/eventQuestions';
+import { toAnswerList, unansweredRequired, wordLimitExceeded, type AnswerMap } from '@/lib/eventQuestions';
 import { useAppStore } from '@/store/appStore';
 import { useRegisterForEvent, useEventQuestions } from '@/hooks/useEvents';
 import { getRegistrationPricing } from '@/lib/ticketPricing';
@@ -28,6 +28,7 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
   const [registrationStatus, setRegistrationStatus] = useState<string>('REGISTERED');
   const [answers, setAnswers] = useState<AnswerMap>({});
   const missingRequired = unansweredRequired(questions, answers);
+  const overWordLimit = wordLimitExceeded(questions, answers);
 
   const handleRegister = async () => {
     const answerArr = toAnswerList(answers);
@@ -75,7 +76,12 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
                     { icon: Calendar, text: new Date(event.startDate).toLocaleString() },
                     { icon: MapPin, text: event.locationType === 'VIRTUAL' ? 'Online' : (event.city || event.address || 'Venue TBD') },
                     { icon: Tag, text: `Price: ${getRegistrationPricing(event).topLabel}` },
-                    { icon: Users, text: `${event.registeredCount ?? 0} of ${event.capacity} registered` },
+                    {
+                      icon: Users,
+                      text: event.capacity > 0
+                        ? `${event.registeredCount ?? 0} of ${event.capacity} registered`
+                        : `${event.registeredCount ?? 0} registered · Unlimited capacity`,
+                    },
                   ].map(({ icon: Icon, text }, i) => (
                     <div key={i} className="flex items-center gap-2.5 text-sm font-medium text-neutral-800 dark:text-neutral-200">
                       <Icon className="w-4 h-4 text-primary flex-shrink-0" />
@@ -88,7 +94,7 @@ export const QuickRegisterModal = ({ event, onClose }: { event: Event; onClose: 
                   className="w-full"
                   size="lg"
                   onClick={handleRegister}
-                  disabled={registerMutation.isPending || missingRequired.length > 0}
+                  disabled={registerMutation.isPending || missingRequired.length > 0 || overWordLimit.length > 0}
                 >
                   {registerMutation.isPending ? (
                     <span className="flex items-center gap-2">
