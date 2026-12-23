@@ -445,7 +445,7 @@ export class OrganizerService {
         waitlisted: waitlistedCount,
         active: totalRegistrations - cancelledCount,
         conversionRate,
-        capacityUtilization: Math.round((totalRegistrations / event.capacity) * 100),
+        capacityUtilization: event.capacity > 0 ? Math.round((totalRegistrations / event.capacity) * 100) : 0,
       },
       quality: {
         seniorityMix,
@@ -1499,9 +1499,9 @@ export class OrganizerService {
     const source = await prisma.event.findFirst({
       where: { id: sourceEventId, deletedAt: null },
       include: {
-        speakers: true,
-        agendaItems: true,
-        questions: true,
+        speakers: { orderBy: { position: 'asc' } },
+        agendaItems: { orderBy: { startsAt: 'asc' } },
+        questions: { orderBy: { position: 'asc' } },
       },
     });
     if (!source) throw new NotFoundError('Event');
@@ -1528,8 +1528,13 @@ export class OrganizerService {
           locationType: source.locationType,
           address: source.address,
           city: source.city,
+          state: source.state,
           country: source.country,
+          pincode: source.pincode,
           meetingUrl: source.meetingUrl,
+          latitude: source.latitude,
+          longitude: source.longitude,
+          placeId: source.placeId,
           capacity: source.capacity,
           ticketPrice: source.ticketPrice,
           coverImage: source.coverImage,
@@ -1542,7 +1547,10 @@ export class OrganizerService {
           waitlistEnabled: source.waitlistEnabled,
           visibility: source.visibility,
           timezone: source.timezone,
+          registrationDeadline: source.registrationDeadline,
+          communityId: source.communityId,
           ticketTypes: source.ticketTypes ?? undefined,
+          emailTemplates: source.emailTemplates ?? undefined,
         },
       });
 

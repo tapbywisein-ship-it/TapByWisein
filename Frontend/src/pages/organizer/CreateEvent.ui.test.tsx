@@ -18,6 +18,7 @@ import {
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { eventsService } from '@/services/events.service';
 import { organizerService } from '@/services/organizer.service';
+import { useAppStore } from '@/store/appStore';
 import {
   QueryClient,
   QueryClientProvider,
@@ -268,7 +269,7 @@ describe('CreateEvent - Event Type UI', () => {
 
     fireEvent.change(promptInput, { target: { value: 'Are you attending in person?' } });
     expect(promptInput.value).toBe('Are you attending in person?');
-    expect(screen.getByText('Short answer text')).toBeInTheDocument();
+    expect(screen.getByText(/Short answer · Up to 30 words/i)).toBeInTheDocument();
   });
 
   it('renders optional Organizer and Speakers fields and lets the host add speakers', () => {
@@ -428,5 +429,68 @@ describe('CreateEvent - Event Type UI', () => {
 
     fireEvent.click(screen.getByText('Day-of Check'));
     expect(await screen.findByDisplayValue('Today?')).toBeInTheDocument();
+  });
+
+  it('allows toggling Automated Email Templates off and back on', () => {
+    const prevAuth = useAppStore.getState();
+    useAppStore.setState({
+      isAuthenticated: true,
+      user: { id: 'org-1', role: 'organizer' } as never,
+    });
+
+    try {
+      renderPage();
+
+      const toggle = screen.getByRole('switch', { name: /Toggle automated email templates/i });
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByText(/Let AI write all 7 attendee notification emails/i)).toBeInTheDocument();
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByText(/Automated attendee emails are turned off/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Turn On/i }));
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByText(/Let AI write all 7 attendee notification emails/i)).toBeInTheDocument();
+    } finally {
+      useAppStore.setState({
+        isAuthenticated: prevAuth.isAuthenticated,
+        user: prevAuth.user,
+      });
+    }
+  });
+
+  it('supports toggling Unlimited capacity on and off and shows short/long question word limits', () => {
+    const prevAuth = useAppStore.getState();
+    useAppStore.setState({
+      isAuthenticated: true,
+      user: { id: 'org-1', role: 'organizer' } as never,
+    });
+
+    try {
+      renderPage();
+
+      const unlimitedBtn = screen.getByRole('button', { name: /^Unlimited$/i });
+      const capInput = screen.getByLabelText(/Capacity limit/i) as HTMLInputElement;
+      expect(capInput.value).toBe('100');
+      expect(unlimitedBtn).toHaveAttribute('aria-pressed', 'false');
+
+      fireEvent.click(unlimitedBtn);
+      expect(unlimitedBtn).toHaveAttribute('aria-pressed', 'true');
+      expect(capInput.value).toBe('');
+      expect(screen.getByText(/No attendee limit — anyone can register/i)).toBeInTheDocument();
+
+      fireEvent.click(unlimitedBtn);
+      expect(unlimitedBtn).toHaveAttribute('aria-pressed', 'false');
+      expect(capInput.value).toBe('100');
+
+      fireEvent.click(screen.getByText(/Add question/i));
+      expect(screen.getByText(/Short answer · Up to 30 words/i)).toBeInTheDocument();
+    } finally {
+      useAppStore.setState({
+        isAuthenticated: prevAuth.isAuthenticated,
+        user: prevAuth.user,
+      });
+    }
   });
 });

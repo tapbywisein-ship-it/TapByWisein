@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Surface } from '@/components/Surface';
 import { FormattedDescription } from '@/components/FormattedDescription';
 import { Button } from '@/components/ui/button';
@@ -17,16 +17,19 @@ import { useEventContext } from '@/components/OrganizerEventLayout';
 import { eventsService } from '@/services/events.service';
 import { apiUpload } from '@/services/api';
 import { getTheme } from '@/lib/eventThemes';
+import { LONG_ANSWER_MAX_WORDS, SHORT_ANSWER_MAX_WORDS } from '@/lib/eventQuestions';
 import { motion } from 'framer-motion';
 import {
   Calendar, MapPin, Video, Users, CheckCircle2,
   Clock, Tag, Globe, Send, Copy, AlertCircle, CopyPlus, Star, MessageSquareQuote, Pencil, Camera, Loader2, X,
+  UserCheck, HelpCircle, Mic, Mail, ShieldCheck, Ticket,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const OrgEventDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { event, isLoading: eventLoading } = useEventContext();
   const { data: guestsData, isLoading: guestsLoading, isError: guestsError } = useEventGuests(id!, { limit: 8 });
@@ -39,10 +42,25 @@ const OrgEventDetail = () => {
   const duplicate = useMutation({
     mutationFn: () => eventsService.duplicateEvent(id!),
     onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: ['organizer', 'events'] });
       toast.success('Duplicated — opening the new draft');
       navigate(`/organizer/events/${res.data.id}`);
     },
     onError: (err: Error) => toast.error(err.message),
+  });
+
+  const { data: questions = [], isLoading: questionsLoading } = useQuery({
+    queryKey: ['events', 'questions', id],
+    queryFn: () => eventsService.listQuestions(id!),
+    select: (res) => res.data,
+    enabled: !!id,
+  });
+
+  const { data: speakers = [] } = useQuery({
+    queryKey: ['events', 'speakers', id],
+    queryFn: () => eventsService.listSpeakers(id!),
+    select: (res) => res.data,
+    enabled: !!id,
   });
 
   const eventEnded = !!event && new Date(event.endDate) < new Date();
@@ -313,7 +331,7 @@ const OrgEventDetail = () => {
             { label: 'Registered',  value: totalGuests,          icon: Users },
             { label: 'Checked In',  value: checkedIn,            icon: CheckCircle2 },
             { label: 'Waitlisted',  value: waitlisted,           icon: Clock },
-            { label: 'Capacity',    value: event.capacity ?? 0,  icon: Users },
+            { label: 'Capacity',    value: event.capacity > 0 ? event.capacity : 'Unlimited',  icon: Users },
           ].map(({ label, value, icon: Icon }) => (
             <Surface key={label} padding="md" className="text-center">
               <Icon className="w-4 h-4 text-muted-foreground mx-auto mb-1.5" />
@@ -327,6 +345,29 @@ const OrgEventDetail = () => {
         <Surface>
           <h2 className="text-lg font-semibold text-foreground mb-4">Event Details</h2>
           <div className="space-y-3 text-sm">
+            {/* Organizer */}
+            {(() => {
+              const hostName =
+                event.organizerName ||
+                (event.organizer?.profile
+                  ? `${event.organizer.profile.firstName} ${event.organizer.profile.lastName}`.trim()
+                  : event.organizer?.username) ||
+                'Organizer';
+              const hostCompany = event.organizerCompany || event.organizer?.profile?.company;
+              return (
+                <div className="flex items-start gap-3">
+                  <UserCheck className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-xs text-muted-foreground">Organizer</p>
+                    <p className="text-foreground font-medium">
+                      {hostName}
+                      {hostCompany ? <span className="text-muted-foreground font-normal"> · {hostCompany}</span> : null}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="flex items-start gap-3">
               <Calendar className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
               <div>
@@ -347,8 +388,10 @@ const OrgEventDetail = () => {
                 <MapPin className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                 <div>
                   <p className="text-foreground font-medium">{event.address ?? event.city}</p>
-                  {event.city && event.address && (
-                    <p className="text-muted-foreground text-xs">{[event.city, event.country].filter(Boolean).join(', ')}</p>
+                  {(event.city || event.state || event.country) && (
+                    <p className="text-muted-foreground text-xs">
+                      {[event.city, event.state, event.country, event.pincode].filter(Boolean).join(', ')}
+                    </p>
                   )}
                 </div>
               </div>
@@ -369,12 +412,40 @@ const OrgEventDetail = () => {
               <span className="text-muted-foreground capitalize">{event.visibility?.toLowerCase()}</span>
             </div>
 
-            {event.ticketPrice && Number(event.ticketPrice) > 0 && (
-              <div className="flex items-center gap-3">
-                <Tag className="w-4 h-4 text-primary flex-shrink-0" />
-                <span className="text-foreground font-medium">₹{Number(event.ticketPrice).toLocaleString()}</span>
+            {/* Pricing / Ticket summary */}
+            <div className="flex items-start gap-3">
+              <Ticket className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+              <div className="text-foreground font-medium">
+                {Array.isArray(event.ticketTypes) && event.ticketTypes.some((t) => t.isEnabled !== false) ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {event.ticketTypes
+                      .filter((t) => t.isEnabled !== false)
+                      .map((t) => (
+                        <span key={t.id} className="chip text-[11px]">
+                          {t.name}: {t.price > 0 ? `₹${Number(t.price).toLocaleString()}` : 'Free'} ({t.count} seats)
+                        </span>
+                      ))}
+                  </div>
+                ) : event.ticketPrice && Number(event.ticketPrice) > 0 ? (
+                  <span>₹{Number(event.ticketPrice).toLocaleString()}</span>
+                ) : (
+                  <span>Free</span>
+                )}
               </div>
-            )}
+            </div>
+
+            {/* Registration & Email options */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                {event.requiresApproval ? 'Approval required' : 'Instant confirmation'}
+              </span>
+              <span>· Waitlist {event.waitlistEnabled ? 'on' : 'off'}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-primary" />
+                Automated emails: <strong className="text-foreground font-medium">{event.emailTemplates?.enabled === false ? 'Off' : 'On'}</strong>
+              </span>
+            </div>
 
             {event.tags && event.tags.length > 0 && (
               <div className="flex items-start gap-3">
@@ -414,6 +485,114 @@ const OrgEventDetail = () => {
           <h2 className="text-lg font-semibold text-foreground mb-3">Description</h2>
           <FormattedDescription text={event.description} className="text-muted-foreground" />
         </Surface>
+
+        {/* Registration Questions */}
+        <Surface>
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <HelpCircle className="w-4 h-4 text-primary" />
+              <h2 className="text-lg font-semibold text-foreground">Registration Questions</h2>
+              {questions.length > 0 && (
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                  {questions.length}
+                </span>
+              )}
+            </div>
+            {event.status === 'DRAFT' && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate(`/organizer/events/${id}/edit`)}
+                className="text-xs"
+              >
+                <Pencil className="w-3.5 h-3.5 mr-1" /> Edit in Form
+              </Button>
+            )}
+          </div>
+
+          {questionsLoading ? (
+            <div className="space-y-2">
+              <div className="h-12 bg-muted/40 rounded-xl animate-pulse" />
+              <div className="h-12 bg-muted/40 rounded-xl animate-pulse" />
+            </div>
+          ) : questions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No custom registration questions configured.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {questions.map((q, qIdx) => {
+                const typeLabel =
+                  q.type === 'TEXT'
+                    ? `Short answer · max ${SHORT_ANSWER_MAX_WORDS} words`
+                    : q.type === 'TEXTAREA'
+                      ? `Long answer · max ${LONG_ANSWER_MAX_WORDS} words`
+                      : q.type === 'MULTIPLE_CHOICE'
+                        ? 'Multiple choice'
+                        : q.type === 'YES_NO'
+                          ? 'Yes / No'
+                          : 'Dropdown';
+                return (
+                  <div key={q.id} className="rounded-xl border border-border bg-muted/20 px-3.5 py-3 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <p className="text-sm font-medium text-foreground">
+                        <span className="text-muted-foreground mr-1.5">{qIdx + 1}.</span>
+                        {q.prompt}
+                        {q.required && <span className="ml-1 text-rose-500">*</span>}
+                      </p>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {q.required && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                            Required
+                          </span>
+                        )}
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                          {typeLabel}
+                        </span>
+                      </div>
+                    </div>
+                    {Array.isArray(q.options) && q.options.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {q.options.map((opt, idx) => (
+                          <span key={idx} className="text-[11px] px-2 py-0.5 rounded-md bg-background border border-border text-muted-foreground">
+                            {opt}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Surface>
+
+        {/* Speakers */}
+        {speakers.length > 0 && (
+          <Surface>
+            <div className="flex items-center gap-2 mb-4">
+              <Mic className="w-4 h-4 text-primary" />
+              <h2 className="text-lg font-semibold text-foreground">Speakers</h2>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                {speakers.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {speakers.map((sp) => (
+                <div key={sp.id} className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+                  <p className="text-sm font-semibold text-foreground">{sp.name}</p>
+                  {(sp.title || sp.company) && (
+                    <p className="text-xs text-muted-foreground">
+                      {[sp.title, sp.company].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  {sp.bio && (
+                    <p className="text-xs text-muted-foreground pt-1 leading-relaxed">{sp.bio}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Surface>
+        )}
 
         {/* Attendees */}
         <Surface>

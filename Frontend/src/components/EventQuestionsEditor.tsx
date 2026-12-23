@@ -98,7 +98,11 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
                   {q.required && <span className="ml-1 text-rose-500">*</span>}
                 </p>
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {q.type.toLowerCase()}
+                  {q.type === 'TEXT'
+                    ? 'Short answer · max 30 words'
+                    : q.type === 'TEXTAREA'
+                      ? 'Long answer · max 300 words'
+                      : q.type.replace('_', ' ').toLowerCase()}
                 </p>
               </div>
               <Button
@@ -131,8 +135,8 @@ export const EventQuestionsEditor = ({ eventId }: EventQuestionsEditorProps) => 
               onChange={(e) => setType(e.target.value as EventQuestionType)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-base sm:text-sm"
             >
-              <option value="TEXT">Short answer</option>
-              <option value="TEXTAREA">Long answer</option>
+              <option value="TEXT">Short answer (max 30 words)</option>
+              <option value="TEXTAREA">Long answer (max 300 words)</option>
               <option value="MULTIPLE_CHOICE">Multiple choice</option>
               <option value="YES_NO">Yes / No</option>
               <option value="SELECT">Dropdown</option>

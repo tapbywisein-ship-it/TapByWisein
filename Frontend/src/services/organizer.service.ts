@@ -22,7 +22,9 @@ export interface EventEmailTemplateItem {
   enabled?: boolean;
 }
 
-export type EventEmailTemplatesMap = Partial<Record<EventEmailTemplateKey, EventEmailTemplateItem>>;
+export type EventEmailTemplatesMap = Partial<Record<EventEmailTemplateKey, EventEmailTemplateItem>> & {
+  enabled?: boolean;
+};
 
 export type EmailTemplateTone = 'friendly' | 'professional' | 'energetic';
 

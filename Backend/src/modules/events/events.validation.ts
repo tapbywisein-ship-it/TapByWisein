@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export const SHORT_ANSWER_MAX_WORDS = 30;
+export const LONG_ANSWER_MAX_WORDS = 300;
+
 const locationSchema = z.object({
   address: z.string().min(1, 'Address is required').max(255),
   city: z.string().min(1, 'City is required').max(100),
@@ -39,6 +42,7 @@ const emailTemplateItemSchema = z.object({
 
 const eventEmailTemplatesSchema = z
   .object({
+    enabled: z.boolean().optional(),
     registrationSuccessful: emailTemplateItemSchema.optional(),
     registrationApproved: emailTemplateItemSchema.optional(),
     registrationRejected: emailTemplateItemSchema.optional(),
@@ -56,7 +60,8 @@ export const createEventSchema = z
     startDate: z.coerce.date().refine((d) => d > new Date(), 'Start date must be in the future'),
     endDate: z.coerce.date(),
     location: locationSchema.optional(),
-    capacity: z.coerce.number().int().min(1).max(100000).default(100),
+    // 0 means unlimited capacity (capped by organizer plan limits when billing is enabled).
+    capacity: z.coerce.number().int().min(0).max(100000).default(100),
     // Restrict event creation to in-person only.
     // This prevents new events from being created/updated with VIRTUAL/HYBRID types.
     type: z.enum(['IN_PERSON']).default('IN_PERSON'),
@@ -106,7 +111,7 @@ export const updateEventSchema = z.object({
   startDate: z.coerce.date().optional(),
   endDate: z.coerce.date().optional(),
   location: locationSchema.optional(),
-  capacity: z.coerce.number().int().min(1).max(100000).optional(),
+  capacity: z.coerce.number().int().min(0).max(100000).optional(),
   // Restrict event updates to in-person only.
   type: z.enum(['IN_PERSON']).optional(),
   tags: z.array(z.string().max(50).trim()).max(10).optional(),
@@ -174,7 +179,7 @@ export const rsvpGuestSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100).trim(),
   // Answers to the host's registration questions, as signed-in users send them.
   answers: z
-    .array(z.object({ questionId: z.string().min(1), answer: z.string().max(2000) }))
+    .array(z.object({ questionId: z.string().min(1), answer: z.string().max(4000) }))
     .max(50)
     .optional(),
 });

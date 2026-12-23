@@ -61,12 +61,18 @@ export function resolveOrganizerDisplayName(event: EventEmailContext): string {
   return 'The Event Host';
 }
 
-export function parseEventEmailTemplates(raw: unknown): EventEmailTemplatesMap {
+export function parseEventEmailTemplates(raw: unknown): EventEmailTemplatesMap & { enabled?: boolean } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-  return raw as EventEmailTemplatesMap;
+  return raw as EventEmailTemplatesMap & { enabled?: boolean };
+}
+
+export function isAutomatedEmailsEnabled(raw: unknown): boolean {
+  const map = parseEventEmailTemplates(raw);
+  return map.enabled !== false;
 }
 
 export function isEventTemplateEnabled(raw: unknown, key: EventEmailTemplateKey): boolean {
+  if (!isAutomatedEmailsEnabled(raw)) return false;
   const map = parseEventEmailTemplates(raw);
   const item = map[key];
   if (!item) return true;
@@ -100,6 +106,17 @@ export function resolveEventEmailContent(
     organizerName,
     eventUrl,
   };
+
+  if (!isAutomatedEmailsEnabled(event.emailTemplates)) {
+    return {
+      enabled: false,
+      eventDate,
+      eventLocation,
+      organizerName,
+      eventUrl,
+      templateVars,
+    };
+  }
 
   const map = parseEventEmailTemplates(event.emailTemplates);
   const tpl: EventEmailTemplateItem | undefined = map[key];

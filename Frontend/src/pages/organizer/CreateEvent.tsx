@@ -24,6 +24,7 @@ import type { EventEmailTemplatesMap } from '@/services/organizer.service';
 import { EventEmailTemplatesSection } from '@/components/EventEmailTemplatesSection';
 import { RichDescriptionEditor } from '@/components/RichDescriptionEditor';
 import { stripDescriptionFormatting } from '@/lib/formatDescription';
+import { SHORT_ANSWER_MAX_WORDS, LONG_ANSWER_MAX_WORDS } from '@/lib/eventQuestions';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import {
@@ -624,6 +625,7 @@ const CreateEventPage = () => {
   // ── Ticket allocation ─────────────────────────────────────────────────────
 
   const allocateTicketSeats = (totalCapacity: number, currentTypes: TicketType[]) => {
+    if (totalCapacity <= 0) return currentTypes;
     const cap = Math.max(0, Math.floor(totalCapacity));
     const premiumCount = Math.floor(cap * 0.1);
     const silverCount = Math.floor(cap * 0.3);
@@ -701,9 +703,10 @@ const CreateEventPage = () => {
     updateTicket(id, { count: Math.max(0, newCount) });
   };
 
-  // Capacity tracking for multi-tier mode
+  // Capacity tracking for multi-tier mode (capacity === 0 means Unlimited)
+  const isUnlimitedCapacity = form.capacity === 0;
   const usedCapacity = form.ticketTypes.filter((t) => t.isEnabled).reduce((s, t) => s + t.count, 0);
-  const remainingCapacity = form.capacity - usedCapacity;
+  const remainingCapacity = isUnlimitedCapacity ? 0 : form.capacity - usedCapacity;
 
   // ── Submit ────────────────────────────────────────────────────────────────
 
@@ -759,7 +762,7 @@ const CreateEventPage = () => {
     if (!isEdit && startDt <= new Date()) { toast.error('Start date must be in the future.'); return; }
     if (endDt <= startDt)     { toast.error('End date must be after the start date.'); return; }
 
-    if (form.useTicketTypes && usedCapacity > form.capacity) {
+    if (!isUnlimitedCapacity && form.useTicketTypes && usedCapacity > form.capacity) {
       toast.error('Ticket tier seats exceed total capacity.');
       return;
     }
@@ -855,17 +858,26 @@ const CreateEventPage = () => {
         ? (prefilledSpeakersRef.current ? speakersPayload : undefined)
         : (speakersPayload.length > 0 ? speakersPayload : undefined),
       emailTemplates: (() => {
+        const masterDisabled = emailTemplates.enabled === false;
         const cleaned: EventEmailTemplatesMap = {};
         for (const [k, v] of Object.entries(emailTemplates)) {
-          if (v && v.subject.trim() && v.body.trim()) {
-            cleaned[k as keyof EventEmailTemplatesMap] = {
+          if (k === 'enabled' || !v || typeof v !== 'object') continue;
+          if (v.subject?.trim() && v.body?.trim()) {
+            cleaned[k as keyof Omit<EventEmailTemplatesMap, 'enabled'>] = {
               subject: v.subject.trim(),
               body: v.body.trim(),
               enabled: v.enabled !== false,
             };
           }
         }
-        if (Object.keys(cleaned).length > 0) return cleaned;
+        if (masterDisabled) {
+          cleaned.enabled = false;
+          return cleaned;
+        }
+        if (Object.keys(cleaned).length > 0) {
+          cleaned.enabled = true;
+          return cleaned;
+        }
         return isEdit ? null : undefined;
       })(),
     };
@@ -1711,68 +1723,83 @@ const CreateEventPage = () => {
                 <div className={isDark ? 'h-px bg-white/10' : 'h-px bg-neutral-150'} />
 
                 {/* Capacity */}
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
                   <div>
                     <p className={`text-xs font-medium ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}>Capacity</p>
-                    <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>Maximum attendees allowed</p>
+                    <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                      {isUnlimitedCapacity ? 'No attendee limit — anyone can register' : 'Maximum attendees allowed'}
+                    </p>
                   </div>
-                  <div className="inline-flex items-center rounded-full premium-glass-chip px-1.5 py-0.5 border border-border/80 shadow-sm gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      value={form.capacity === 0 ? '' : form.capacity}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const cap = raw === '' ? 0 : (Number.isFinite(Number.parseInt(raw, 10)) ? Number.parseInt(raw, 10) : 0);
-                        set('capacity', cap);
-                        if (form.useTicketTypes) {
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-pressed={isUnlimitedCapacity}
+                      onClick={() => {
+                        const next = isUnlimitedCapacity ? 100 : 0;
+                        setForm((prev) => ({
+                          ...prev,
+                          capacity: next,
+                          ticketTypes: prev.useTicketTypes && next > 0 ? allocateTicketSeats(next, prev.ticketTypes) : prev.ticketTypes,
+                        }));
+                      }}
+                      className={`h-8 px-3 rounded-full text-xs font-semibold border transition-all ${
+                        isUnlimitedCapacity
+                          ? 'bg-[#1981FE] text-white border-[#1981FE] shadow-sm shadow-[#1981FE]/30'
+                          : 'premium-glass-chip border-border/80 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Unlimited
+                    </button>
+                    <div className="inline-flex items-center rounded-full premium-glass-chip px-1.5 py-0.5 border border-border/80 shadow-sm gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        aria-label="Capacity limit"
+                        value={form.capacity === 0 ? '' : form.capacity}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const cap = raw === '' ? 0 : (Number.isFinite(Number.parseInt(raw, 10)) ? Math.max(0, Number.parseInt(raw, 10)) : 0);
                           setForm((prev) => ({
                             ...prev,
                             capacity: cap,
-                            ticketTypes: allocateTicketSeats(cap, prev.ticketTypes),
+                            ticketTypes: prev.useTicketTypes && cap > 0 ? allocateTicketSeats(cap, prev.ticketTypes) : prev.ticketTypes,
                           }));
-                        }
-                      }}
-                      placeholder="Unlimited"
-                      className="w-20 sm:w-16 h-7 text-base sm:text-xs font-medium text-center bg-transparent no-spinner focus:outline-none text-foreground placeholder:text-muted-foreground pl-1"
-                    />
-                    <div className="flex flex-col -space-y-0.5 border-l border-border/60 pl-1 pr-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = (form.capacity || 0) + 1;
-                          set('capacity', next);
-                          if (form.useTicketTypes) {
+                        }}
+                        placeholder="Unlimited"
+                        className="w-20 sm:w-16 h-7 text-base sm:text-xs font-medium text-center bg-transparent no-spinner focus:outline-none text-foreground placeholder:text-muted-foreground pl-1"
+                      />
+                      <div className="flex flex-col -space-y-0.5 border-l border-border/60 pl-1 pr-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (form.capacity || 0) + 1;
                             setForm((prev) => ({
                               ...prev,
                               capacity: next,
-                              ticketTypes: allocateTicketSeats(next, prev.ticketTypes),
+                              ticketTypes: prev.useTicketTypes ? allocateTicketSeats(next, prev.ticketTypes) : prev.ticketTypes,
                             }));
-                          }
-                        }}
-                        className="text-muted-foreground hover:text-foreground transition-colors p-0.5 hover:bg-muted/60 rounded"
-                        title="Increase capacity"
-                      >
-                        <ChevronUp className="w-3 h-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = Math.max(0, (form.capacity || 0) - 1);
-                          set('capacity', next);
-                          if (form.useTicketTypes) {
+                          }}
+                          className="text-muted-foreground hover:text-foreground transition-colors p-0.5 hover:bg-muted/60 rounded"
+                          title="Increase capacity"
+                        >
+                          <ChevronUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = Math.max(0, (form.capacity || 0) - 1);
                             setForm((prev) => ({
                               ...prev,
                               capacity: next,
-                              ticketTypes: allocateTicketSeats(next, prev.ticketTypes),
+                              ticketTypes: prev.useTicketTypes && next > 0 ? allocateTicketSeats(next, prev.ticketTypes) : prev.ticketTypes,
                             }));
-                          }
-                        }}
-                        className="text-muted-foreground hover:text-foreground transition-colors p-0.5 hover:bg-muted/60 rounded"
-                        title="Decrease capacity"
-                      >
-                        <ChevronDown className="w-3 h-3" />
-                      </button>
+                          }}
+                          className="text-muted-foreground hover:text-foreground transition-colors p-0.5 hover:bg-muted/60 rounded"
+                          title="Decrease capacity"
+                        >
+                          <ChevronDown className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1830,20 +1857,22 @@ const CreateEventPage = () => {
                   >
                     <div className="flex items-center justify-between text-xs">
                       <span className={isDark ? 'text-neutral-400' : 'text-neutral-500'}>
-                        Allocated: <span className={`font-semibold ${isDark ? 'text-white' : 'text-neutral-900'}`}>{usedCapacity.toLocaleString()}</span> / {form.capacity.toLocaleString()}
+                        Allocated: <span className={`font-semibold ${isDark ? 'text-white' : 'text-neutral-900'}`}>{usedCapacity.toLocaleString()}</span> / {isUnlimitedCapacity ? 'Unlimited' : form.capacity.toLocaleString()}
                       </span>
-                      <span className={remainingCapacity < 0 ? 'text-red-500 font-semibold' : remainingCapacity === 0 ? 'text-amber-500 font-semibold' : 'text-emerald-500 font-semibold'}>
-                        {remainingCapacity < 0
-                          ? `⚠ ${Math.abs(remainingCapacity)} over limit`
-                          : remainingCapacity === 0
-                          ? '✓ Fully allocated'
-                          : `${remainingCapacity.toLocaleString()} unallocated`}
+                      <span className={isUnlimitedCapacity || remainingCapacity > 0 ? 'text-emerald-500 font-semibold' : remainingCapacity < 0 ? 'text-red-500 font-semibold' : 'text-amber-500 font-semibold'}>
+                        {isUnlimitedCapacity
+                          ? '✓ Unlimited capacity'
+                          : remainingCapacity < 0
+                            ? `⚠ ${Math.abs(remainingCapacity)} over limit`
+                            : remainingCapacity === 0
+                              ? '✓ Fully allocated'
+                              : `${remainingCapacity.toLocaleString()} unallocated`}
                       </span>
                     </div>
                     <div className={`h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-black/30' : 'bg-neutral-100'}`}>
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${remainingCapacity < 0 ? 'bg-red-500' : 'bg-primary'}`}
-                        style={{ width: `${Math.min(100, form.capacity > 0 ? (usedCapacity / form.capacity) * 100 : 0)}%` }}
+                        className={`h-full rounded-full transition-all duration-300 ${!isUnlimitedCapacity && remainingCapacity < 0 ? 'bg-red-500' : 'bg-primary'}`}
+                        style={{ width: `${isUnlimitedCapacity ? 100 : Math.min(100, form.capacity > 0 ? (usedCapacity / form.capacity) * 100 : 0)}%` }}
                       />
                     </div>
                   </div>
@@ -1852,7 +1881,7 @@ const CreateEventPage = () => {
                     const otherUsed = form.ticketTypes
                       .filter((t) => t.id !== ticket.id && t.isEnabled)
                       .reduce((s, t) => s + t.count, 0);
-                    const maxForThisTier = Math.max(0, form.capacity - otherUsed);
+                    const maxForThisTier = isUnlimitedCapacity ? Number.MAX_SAFE_INTEGER : Math.max(0, form.capacity - otherUsed);
 
                     return (
                       <div
@@ -2188,12 +2217,12 @@ const CreateEventPage = () => {
                                 })
                               }
                             >
-                              <SelectTrigger className="w-full sm:w-44 h-9 px-3 text-xs rounded-lg">
+                              <SelectTrigger className="w-full sm:w-52 h-9 px-3 text-xs rounded-lg">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="TEXT" className="text-xs">Short answer</SelectItem>
-                                <SelectItem value="TEXTAREA" className="text-xs">Long answer</SelectItem>
+                                <SelectItem value="TEXT" className="text-xs">Short answer (max {SHORT_ANSWER_MAX_WORDS} words)</SelectItem>
+                                <SelectItem value="TEXTAREA" className="text-xs">Long answer (max {LONG_ANSWER_MAX_WORDS} words)</SelectItem>
                                 <SelectItem value="MULTIPLE_CHOICE" className="text-xs">Multiple choice</SelectItem>
                                 <SelectItem value="YES_NO" className="text-xs">Yes / No</SelectItem>
                                 <SelectItem value="SELECT" className="text-xs">Dropdown</SelectItem>
@@ -2202,14 +2231,28 @@ const CreateEventPage = () => {
                           </div>
 
                           {q.type === 'TEXT' && (
-                            <p className={`text-[11px] italic px-1 ${isDark ? 'text-neutral-500' : 'text-neutral-400'}`}>
-                              Short answer text
-                            </p>
+                            <div className="space-y-1">
+                              <div className={`h-8 px-3 rounded-md border border-dashed flex items-center text-[11px] ${
+                                isDark ? 'border-white/15 bg-black/15 text-neutral-400' : 'border-neutral-300 bg-neutral-50 text-neutral-500'
+                              }`}>
+                                Single-line short response…
+                              </div>
+                              <p className={`text-[11px] px-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                                Short answer · Up to {SHORT_ANSWER_MAX_WORDS} words
+                              </p>
+                            </div>
                           )}
                           {q.type === 'TEXTAREA' && (
-                            <p className={`text-[11px] italic px-1 ${isDark ? 'text-neutral-500' : 'text-neutral-400'}`}>
-                              Long answer text
-                            </p>
+                            <div className="space-y-1">
+                              <div className={`min-h-[68px] px-3 py-2 rounded-md border border-dashed flex items-start text-[11px] ${
+                                isDark ? 'border-white/15 bg-black/15 text-neutral-400' : 'border-neutral-300 bg-neutral-50 text-neutral-500'
+                              }`}>
+                                Multi-line detailed response…
+                              </div>
+                              <p className={`text-[11px] px-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                                Long answer · Up to {LONG_ANSWER_MAX_WORDS} words
+                              </p>
+                            </div>
                           )}
                           {q.type === 'YES_NO' && (
                             <div className="flex gap-2">

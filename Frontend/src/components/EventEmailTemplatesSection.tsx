@@ -94,6 +94,8 @@ export function EventEmailTemplatesSection({ value, onChange, eventContext, isDa
   const [tone, setTone] = useState<EmailTemplateTone>('friendly');
   const [generatingAll, setGeneratingAll] = useState(false);
 
+  const masterEnabled = value.enabled !== false;
+
   const generatedCount = EVENT_EMAIL_TEMPLATE_KEYS.filter((k) => {
     const item = value[k];
     return !!item?.subject?.trim() && !!item?.body?.trim();
@@ -103,7 +105,17 @@ export function EventEmailTemplatesSection({ value, onChange, eventContext, isDa
     EVENT_EMAIL_TEMPLATE_META.find((m) => m.key === activeKey) ?? EVENT_EMAIL_TEMPLATE_META[0];
   const activeTemplate = value[activeKey];
 
+  const toggleMasterEnabled = () => {
+    const nextEnabled = !masterEnabled;
+    if (!nextEnabled) setExpanded(false);
+    onChange({
+      ...value,
+      enabled: nextEnabled,
+    });
+  };
+
   const handleGenerate = async () => {
+    if (!masterEnabled) return;
     if (!eventContext.title.trim()) {
       toast.error('Add an event name first so AI can tailor the email templates.');
       return;
@@ -125,9 +137,9 @@ export function EventEmailTemplatesSection({ value, onChange, eventContext, isDa
         tone,
       });
 
-      const merged: EventEmailTemplatesMap = { ...value };
-      for (const [k, tpl] of Object.entries(res.data.templates)) {
-        const key = k as EventEmailTemplateKey;
+      const merged: EventEmailTemplatesMap = { ...value, enabled: true };
+      for (const key of EVENT_EMAIL_TEMPLATE_KEYS) {
+        const tpl = res.data.templates[key];
         if (!tpl) continue;
         merged[key] = {
           ...tpl,
@@ -163,66 +175,34 @@ export function EventEmailTemplatesSection({ value, onChange, eventContext, isDa
 
   return (
     <div className="space-y-2.5 pt-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
             isDark ? 'text-neutral-400' : 'text-neutral-500'
           }`}
         >
-          <Mail className="w-3.5 h-3.5 text-primary" />
-          Automated Email Templates
+          <Mail className="w-3.5 h-3.5 text-primary shrink-0" />
+          <span>Automated Email Templates</span>
         </p>
-        <div className="flex items-center gap-2">
-          {generatedCount > 0 ? (
-            <button
-              type="button"
-              disabled
-              title="Coming soon"
-              onClick={() => {}}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground opacity-55 cursor-not-allowed"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Regenerate all with AI
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleGenerate()}
-              disabled={generatingAll}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
-            >
-              {generatingAll ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="w-3.5 h-3.5" />
-              )}
-              Generate with AI
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="p-4 rounded-[14px] premium-glass-card space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <p className={`text-xs font-medium ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}>
-              {generatedCount > 0
-                ? `${generatedCount} of 7 email templates configured`
-                : 'Let AI write all 7 attendee notification emails'}
-            </p>
-            <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-              Covers registration, approval/rejection, 3d / 1d / 12h reminders, and event-day attendance checks.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {generatedCount === 0 ? (
-              <Button
+        <div className="flex items-center gap-3">
+          {masterEnabled && (
+            generatedCount > 0 ? (
+              <button
                 type="button"
-                size="sm"
+                disabled
+                title="Coming soon"
+                onClick={() => {}}
+                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground opacity-55 cursor-not-allowed"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Regenerate all with AI
+              </button>
+            ) : (
+              <button
+                type="button"
                 onClick={() => handleGenerate()}
                 disabled={generatingAll}
-                className="h-8 px-3 text-xs gap-1.5"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-60"
               >
                 {generatingAll ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -230,22 +210,105 @@ export function EventEmailTemplatesSection({ value, onChange, eventContext, isDa
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
                 Generate with AI
-              </Button>
-            ) : null}
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={masterEnabled}
+            aria-label="Toggle automated email templates"
+            onClick={toggleMasterEnabled}
+            className="inline-flex items-center gap-1.5 text-xs font-medium focus:outline-none"
+          >
+            <span className={isDark ? 'text-neutral-400' : 'text-neutral-600'}>
+              {masterEnabled ? 'On' : 'Off'}
+            </span>
+            <span
+              className={`w-9 h-5 rounded-full relative transition-colors flex-shrink-0 ${
+                masterEnabled
+                  ? 'bg-primary'
+                  : isDark
+                    ? 'bg-black/40 border border-white/20'
+                    : 'bg-neutral-200 border border-neutral-300'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 w-4 h-4 rounded-full transition-all bg-white shadow-sm ${
+                  masterEnabled ? 'right-0.5' : 'left-0.5'
+                }`}
+              />
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className={`p-4 rounded-[14px] premium-glass-card space-y-3 transition-opacity ${masterEnabled ? '' : 'opacity-75'}`}>
+        {!masterEnabled ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className={`text-xs font-medium ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}>
+                Automated attendee emails are turned off
+              </p>
+              <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                Registration, reminder, and day-of check emails won't be sent automatically unless you turn this back on.
+              </p>
+            </div>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setExpanded((e) => !e)}
-              className="h-8 px-2.5 text-xs gap-1"
+              onClick={toggleMasterEnabled}
+              className="h-8 px-3 text-xs shrink-0 self-start sm:self-auto"
             >
-              {expanded ? 'Hide' : 'Customize'}
-              {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              Turn On
             </Button>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className={`text-xs font-medium ${isDark ? 'text-neutral-200' : 'text-neutral-800'}`}>
+                {generatedCount > 0
+                  ? `${generatedCount} of 7 email templates configured`
+                  : 'Let AI write all 7 attendee notification emails'}
+              </p>
+              <p className={`text-[11px] ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
+                Covers registration, approval/rejection, 3d / 1d / 12h reminders, and event-day attendance checks.
+              </p>
+            </div>
 
-        {expanded && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {generatedCount === 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleGenerate()}
+                  disabled={generatingAll}
+                  className="h-8 px-3 text-xs gap-1.5"
+                >
+                  {generatingAll ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  Generate with AI
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setExpanded((e) => !e)}
+                className="h-8 px-2.5 text-xs gap-1"
+              >
+                {expanded ? 'Hide' : 'Customize'}
+                {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {masterEnabled && expanded && (
           <div className="pt-2 border-t border-border/60 space-y-3">
             {/* Tone & Generate toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -142,7 +142,9 @@ const AnalyticsPage = () => {
             </div>
             <div className="flex items-end gap-3 mb-3">
               <span className="text-4xl font-bold text-foreground">{registrations.capacityUtilization}%</span>
-              <span className="text-sm text-muted-foreground mb-1">of {event.capacity}</span>
+              <span className="text-sm text-muted-foreground mb-1">
+                {event.capacity > 0 ? `of ${event.capacity}` : 'Unlimited capacity'}
+              </span>
             </div>
             <div className="h-2 rounded-full bg-muted/50">
               <motion.div

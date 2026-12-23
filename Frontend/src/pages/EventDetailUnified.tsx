@@ -43,7 +43,7 @@ import { useHomePath } from '@/lib/useHomePath';
 import { EventQuestionsForm } from '@/components/EventQuestionsForm';
 import { FormattedDescription } from '@/components/FormattedDescription';
 import { stripDescriptionFormatting } from '@/lib/formatDescription';
-import { toAnswerList, unansweredRequired, type AnswerMap } from '@/lib/eventQuestions';
+import { toAnswerList, unansweredRequired, wordLimitExceeded, type AnswerMap } from '@/lib/eventQuestions';
 
 /**
  * Unified event detail page rendered by both `/event/:id` (auth) and
@@ -80,6 +80,7 @@ const EventDetailUnified = () => {
   const { data: questions } = useEventQuestions(id ?? '', !!id);
   const [answers, setAnswers] = useState<AnswerMap>({});
   const missingRequired = unansweredRequired(questions, answers);
+  const overWordLimit = wordLimitExceeded(questions, answers);
   const cancelMutation = useCancelRegistration();
   const queryClient = useQueryClient();
   const { data: attendeesData } = useEventAttendees(id ?? '', !!id && isAuthenticated);
@@ -210,8 +211,9 @@ const EventDetailUnified = () => {
   const startDate = new Date(event.startDate);
   const endDate = new Date(event.endDate);
   const isPast = endDate < new Date();
-  const isFull = (event.registeredCount ?? 0) >= event.capacity;
-  const spotsLeft = event.capacity - (event.registeredCount ?? 0);
+  const hasCapacityLimit = event.capacity > 0;
+  const isFull = hasCapacityLimit && (event.registeredCount ?? 0) >= event.capacity;
+  const spotsLeft = hasCapacityLimit ? event.capacity - (event.registeredCount ?? 0) : Number.POSITIVE_INFINITY;
   const { topLabel: price, tiers } = getRegistrationPricing(event);
 
   // ── Paid-ticket logic ────────────────────────────────────────────────
@@ -648,20 +650,22 @@ const EventDetailUnified = () => {
               <span className="inline-flex items-center gap-1">
                 <Users className="w-3 h-3" /> {event.registeredCount ?? 0} registered
               </span>
-              <span>{event.capacity} capacity</span>
+              <span>{hasCapacityLimit ? `${event.capacity} capacity` : 'Unlimited capacity'}</span>
             </div>
-            <div className="h-1.5 rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{
-                  width: `${Math.min(
-                    100,
-                    ((event.registeredCount ?? 0) / event.capacity) * 100
-                  )}%`,
-                }}
-              />
-            </div>
-            {!isFull && spotsLeft > 0 && spotsLeft <= 20 && (
+            {hasCapacityLimit && (
+              <div className="h-1.5 rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-all"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      ((event.registeredCount ?? 0) / event.capacity) * 100
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
+            {hasCapacityLimit && !isFull && spotsLeft > 0 && spotsLeft <= 20 && (
               <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
                 Only {spotsLeft} spots left
               </p>
@@ -817,7 +821,7 @@ const EventDetailUnified = () => {
                 className="w-full"
                 size="lg"
                 onClick={handleRegister}
-                disabled={registerMutation.isPending || missingRequired.length > 0}
+                disabled={registerMutation.isPending || missingRequired.length > 0 || overWordLimit.length > 0}
               >
                 {registerMutation.isPending
                   ? 'Registering…'
@@ -1084,7 +1088,8 @@ const GuestRsvpModal = ({
   // The host's questions, same form and rules as a signed-in registration.
   const [answers, setAnswers] = useState<AnswerMap>({});
   const missingRequired = unansweredRequired(questions, answers);
-  const canSubmit = !!name.trim() && !!email && missingRequired.length === 0;
+  const overWordLimit = wordLimitExceeded(questions, answers);
+  const canSubmit = !!name.trim() && !!email && missingRequired.length === 0 && overWordLimit.length === 0;
 
   const reset = () => {
     setName('');
