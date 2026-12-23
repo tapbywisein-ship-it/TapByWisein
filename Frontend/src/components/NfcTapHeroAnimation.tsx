@@ -675,7 +675,7 @@ export const NfcTapHeroAnimation: React.FC<{ className?: string }> = ({ classNam
 
   return (
     <div 
-      className={`relative w-full h-[400px] sm:h-[500px] lg:h-[650px] overflow-hidden ${className}`} 
+      className={`relative w-full h-[400px] sm:h-[500px] lg:h-[650px] overflow-hidden xl:overflow-visible ${className}`}
       ref={mountRef}
       aria-label="3D cinematic animation: a TapByWisein Tap Card taps the back of a phone, lighting up with a blue signal and connecting."
     >

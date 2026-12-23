@@ -191,7 +191,7 @@ const TapByWiseinProduct = () => {
               initial={{ opacity: 0, scale: 0.97 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.8, delay: 0.1, ease: EASE_PREMIUM }}
-              className="relative flex justify-center items-center min-h-[360px] sm:min-h-[420px] lg:min-h-0 w-full overflow-hidden"
+              className="relative flex justify-center items-center min-h-[360px] sm:min-h-[420px] lg:min-h-0 w-full overflow-hidden xl:overflow-visible"
             >
               <div className="relative w-full max-w-[1050px] flex justify-center lg:justify-end items-center lg:pr-12">
                 <NfcTapHeroAnimation />
