@@ -481,6 +481,7 @@ export class EventsService {
     ]);
 
     const registrationStatus = registration?.status ?? null;
+    const registrationPaymentStatus = registration?.paymentStatus ?? null;
     const soldByTier: Record<string, number> = {};
     for (const t of tierCounts) if (t.ticketTierId) soldByTier[t.ticketTierId] = t._count._all;
 
@@ -488,6 +489,7 @@ export class EventsService {
       ...withoutPrivateEventFields(event, !!userId && event.organizerId === userId),
       registeredCount: event._count.registrations,
       registrationStatus,
+      registrationPaymentStatus,
       soldByTier,
       connectionsCount,
     };
@@ -699,11 +701,10 @@ export class EventsService {
     // No sign-ups after the registration deadline or once the event has ended.
     assertRegistrationOpen(event);
 
-    // Paid events must go through the payment flow. When Razorpay is configured
-    // and the event has no free tier, block the free-registration path so a
-    // ticket is never issued without payment. If payments aren't configured we
-    // degrade gracefully and let registration through.
-    if (paymentsConfigured() && !hasFreeOption(event)) {
+    // Paid events must go through the payment flow — unless the event requires
+    // organizer approval first, in which case attendees submit a PENDING_APPROVAL
+    // request now and pay only after the organizer approves them.
+    if (paymentsConfigured() && !hasFreeOption(event) && !event.requiresApproval) {
       throw new BadRequestError(
         'This event requires a paid ticket. Please complete checkout to register.'
       );
@@ -975,6 +976,37 @@ export class EventsService {
         registrationId: reg.id,
       })
     );
+  }
+
+  /**
+   * Called when an organizer approves a PENDING_APPROVAL registration for a
+   * PAID event. No ticket/QR is issued yet — the attendee receives a link to
+   * complete payment, after which finalizePaidRegistration issues the ticket.
+   */
+  async sendApprovalPaymentEmail(registrationId: string): Promise<void> {
+    const reg = await prisma.eventRegistration.findUnique({
+      where: { id: registrationId },
+      include: {
+        event: { select: { id: true, slug: true, title: true } },
+        user: { select: { email: true, profile: { select: { firstName: true } } } },
+      },
+    });
+    if (!reg) return;
+
+    const firstName = reg.user.profile?.firstName ?? 'there';
+    const eventUrl = `${env.FRONTEND_URL.replace(/\/$/, '')}/e/${reg.event.slug ?? reg.event.id}`;
+    const html = `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1e293b;max-width:560px;margin:0 auto;padding:24px">
+      <h2 style="margin:0 0 12px">You're approved for ${reg.event.title}!</h2>
+      <p>Hi ${firstName},</p>
+      <p>The organizer has approved your registration request. Complete your ticket payment to confirm your spot and receive your QR entry ticket.</p>
+      <p style="margin:24px 0">
+        <a href="${eventUrl}" style="display:inline-block;padding:12px 24px;background:#1981FE;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">Complete payment &amp; get ticket</a>
+      </p>
+      <p style="color:#64748b;font-size:13px">Your QR ticket will be emailed right after your payment succeeds.</p>
+    </body></html>`;
+
+    const { sendEmail } = await import('@utils/email');
+    await sendEmail(reg.user.email, `Approved — complete payment for ${reg.event.title}`, html);
   }
 
   /**

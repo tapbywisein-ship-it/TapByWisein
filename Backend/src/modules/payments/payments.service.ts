@@ -111,6 +111,21 @@ export class PaymentsService {
       throw new ConflictError('You already have a paid ticket for this event');
     }
 
+    // For approval-required events, attendees must be approved by the organizer
+    // (status = PENDING_APPROVAL and paymentStatus = CREATED/FAILED) before paying.
+    if (event.requiresApproval) {
+      if (!existing || existing.status === 'CANCELLED') {
+        throw new BadRequestError(
+          'Please request registration and wait for organizer approval before purchasing a ticket.'
+        );
+      }
+      if (existing.status === 'PENDING_APPROVAL' && existing.paymentStatus === null) {
+        throw new ForbiddenError(
+          'Your registration is awaiting organizer approval before you can buy a ticket.'
+        );
+      }
+    }
+
     const amountPaise = Math.round(price * 100);
     let order: { id: string; amount: number; currency: string };
     try {
