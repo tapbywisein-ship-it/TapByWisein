@@ -918,35 +918,51 @@ export class OrganizerService {
   ) {
     const event = await prisma.event.findFirst({
       where: { id: eventId, organizerId, deletedAt: null },
-      select: { id: true, title: true },
+      select: { id: true, title: true, ticketPrice: true, ticketTypes: true },
     });
     if (!event) throw new NotFoundError('Event');
 
     const reg = await prisma.eventRegistration.findUnique({
       where: { id: registrationId },
-      select: { id: true, eventId: true, userId: true, status: true },
+      select: { id: true, eventId: true, userId: true, status: true, paymentStatus: true },
     });
     if (!reg || reg.eventId !== eventId) throw new NotFoundError('Registration');
-    if (reg.status !== 'PENDING_APPROVAL') {
+    if (reg.status !== 'PENDING_APPROVAL' || reg.paymentStatus !== null) {
       throw new BadRequestError('Only pending registrations can be approved or denied');
     }
 
+    const { paymentsConfigured } = await import('@modules/payments/payments.service');
+    const { hasFreeOption } = await import('@utils/ticketPricing');
+    const requiresPaymentAfterApproval =
+      action === 'APPROVE' && paymentsConfigured() && !hasFreeOption(event);
+
     const updated = await prisma.eventRegistration.update({
       where: { id: reg.id },
-      data: {
-        status: action === 'APPROVE' ? 'REGISTERED' : 'CANCELLED',
-      },
+      data: requiresPaymentAfterApproval
+        ? { status: 'PENDING_APPROVAL', paymentStatus: 'CREATED' }
+        : { status: action === 'APPROVE' ? 'REGISTERED' : 'CANCELLED' },
     });
 
-    // On approval, issue the ticket perks (score + lead + QR confirmation email).
+    // On approval of a paid event, keep status PENDING_APPROVAL with
+    // paymentStatus=CREATED and ask the attendee to pay. Ticket/QR is issued
+    // only after Razorpay payment succeeds (finalizePaidRegistration).
     const { default: eventsService } = await import('@modules/events/events.service');
     if (action === 'APPROVE') {
-      eventsService.onRegistrationApproved(reg.id).catch((err) =>
-        logger.error('onRegistrationApproved failed after approval', {
-          registrationId: reg.id,
-          err,
-        })
-      );
+      if (requiresPaymentAfterApproval) {
+        eventsService.sendApprovalPaymentEmail(reg.id).catch((err) =>
+          logger.error('sendApprovalPaymentEmail failed after approval', {
+            registrationId: reg.id,
+            err,
+          })
+        );
+      } else {
+        eventsService.onRegistrationApproved(reg.id).catch((err) =>
+          logger.error('onRegistrationApproved failed after approval', {
+            registrationId: reg.id,
+            err,
+          })
+        );
+      }
     } else {
       eventsService.onRegistrationRejected(reg.id).catch((err) =>
         logger.error('onRegistrationRejected failed after denial', {
@@ -964,10 +980,14 @@ export class OrganizerService {
         reg.userId,
         action === 'APPROVE' ? 'REGISTRATION_APPROVED' : 'SYSTEM',
         action === 'APPROVE'
-          ? `You're in! ${event.title} approved your request`
+          ? requiresPaymentAfterApproval
+            ? `Approved! Complete payment for ${event.title}`
+            : `You're in! ${event.title} approved your request`
           : `Your request for ${event.title} was declined`,
         action === 'APPROVE'
-          ? 'See you there — your QR ticket is on its way by email.'
+          ? requiresPaymentAfterApproval
+            ? 'The organizer approved your request. Pay now to confirm your spot and get your ticket.'
+            : 'See you there — your QR ticket is on its way by email.'
           : 'Reach out to the organizer if you have questions.',
         { eventId }
       )
@@ -998,7 +1018,7 @@ export class OrganizerService {
     if (!event) throw new NotFoundError('Event');
 
     return prisma.eventRegistration.findMany({
-      where: { eventId, status: 'PENDING_APPROVAL' },
+      where: { eventId, status: 'PENDING_APPROVAL', paymentStatus: null },
       include: {
         user: {
           include: {

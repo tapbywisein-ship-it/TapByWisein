@@ -251,6 +251,22 @@ const EventDetailUnified = () => {
   const isPendingApproval =
     event.registrationStatus === 'PENDING_APPROVAL' ||
     (event.registrationStatus == null && myRegistration?.status === 'PENDING_APPROVAL');
+  const registrationPaymentStatus =
+    event.registrationPaymentStatus ?? myRegistration?.paymentStatus ?? null;
+  // Paid + approval-required: once the organizer approves, the backend keeps
+  // status=PENDING_APPROVAL and sets paymentStatus=CREATED so the attendee can
+  // complete checkout and receive their ticket.
+  const isApprovedToPay =
+    isPendingApproval &&
+    requiresPayment &&
+    (registrationPaymentStatus === 'CREATED' || registrationPaymentStatus === 'FAILED');
+  const isAwaitingApproval = isPendingApproval && !isApprovedToPay;
+  const needsApprovalFirst =
+    event.requiresApproval &&
+    requiresPayment &&
+    !isRegistered &&
+    !isWaitlisted &&
+    !isPendingApproval;
   // The organizer's "registration closes" date (if set) has passed.
   const registrationClosed =
     !!event.registrationDeadline && new Date(event.registrationDeadline) < new Date();
@@ -279,8 +295,10 @@ const EventDetailUnified = () => {
   const handleRegister = () => {
     // Soft email-verification gate for signed-in users.
     if (isAuthenticated && !requireVerifiedEmail(user)) return;
-    // Paid events go through Razorpay checkout (requires an account).
-    if (requiresPayment) {
+    // Paid events go through Razorpay checkout (requires an account) — unless
+    // the event requires organizer approval first and the user hasn't been
+    // approved yet, in which case they submit a registration request first.
+    if (requiresPayment && !needsApprovalFirst) {
       if (!isAuthenticated) {
         navigate('/login', { state: { from: { pathname: `/e/${id}` } } });
         return;
@@ -739,7 +757,7 @@ const EventDetailUnified = () => {
                 You're on the waitlist
               </span>
             </div>
-          ) : isPendingApproval ? (
+          ) : isAwaitingApproval ? (
             <div className="space-y-1 py-3 px-3 rounded-md bg-amber-500/10 border border-amber-500/30 text-center">
               <div className="flex items-center justify-center gap-2">
                 <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400" />
@@ -748,7 +766,9 @@ const EventDetailUnified = () => {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                The organizer approves who can attend. You'll be notified when they respond.
+                {requiresPayment
+                  ? "The organizer approves who can attend. Once approved, you'll be able to buy your ticket here."
+                  : "The organizer approves who can attend. You'll be notified when they respond."}
               </p>
             </div>
           ) : registrationClosed ? (
@@ -762,13 +782,37 @@ const EventDetailUnified = () => {
           ) : !isAuthenticated ? (
             // Free events open the no-account RSVP form; only paid tickets need sign-in.
             <Button className="w-full" size="lg" onClick={handleRegister}>
-              {requiresPayment ? 'Sign in to buy a ticket' : 'Register'}
+              {requiresPayment
+                ? event.requiresApproval
+                  ? 'Sign in to request registration'
+                  : 'Sign in to buy a ticket'
+                : 'Register'}
             </Button>
+          ) : needsApprovalFirst ? (
+            <div className="space-y-3">
+              <EventQuestionsForm questions={questions} answers={answers} onChange={setAnswers} />
+              <Button
+                className="w-full"
+                size="lg"
+                onClick={handleRegister}
+                disabled={registerMutation.isPending || missingRequired.length > 0 || overWordLimit.length > 0}
+              >
+                {registerMutation.isPending ? 'Submitting request…' : 'Request to register'}
+              </Button>
+              <p className="text-xs text-center text-muted-foreground">
+                Organizer approval required. You&apos;ll pay {effectiveTier?.priceLabel ?? price} only after you&apos;re approved.
+              </p>
+            </div>
           ) : requiresPayment ? (
             // Anyone signed in can join, whatever their role. This page used to
             // block organizers ("Sign in as an Attendee"), while the backend and
             // the Events list already let them register.
             <div className="space-y-2">
+              {isApprovedToPay && (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300 text-center font-medium">
+                  You&apos;re approved! Complete payment below to receive your ticket.
+                </div>
+              )}
               {/* Coupon */}
               {couponApplied ? (
                 <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm">

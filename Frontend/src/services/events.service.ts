@@ -123,6 +123,8 @@ export interface Event {
   spotsLeft?: number;
   // Includes PENDING_APPROVAL: the backend sends it for events that need the organizer's approval.
   registrationStatus?: RegistrationStatus | null;
+  /** Payment status of the caller's registration (CREATED on an approved paid event = ready to pay). */
+  registrationPaymentStatus?: 'CREATED' | 'PAID' | 'FAILED' | 'REFUNDED' | null;
   /** Non-cancelled registration count per ticketTierId (for per-tier sold-out). */
   soldByTier?: Record<string, number>;
   /** Accepted connections made at this event (social proof). */

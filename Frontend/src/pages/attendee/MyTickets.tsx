@@ -137,7 +137,18 @@ const MyTickets = () => {
           <div className="space-y-3">
             {list.map((r) => {
               const ev = r.event;
-              const status = STATUS_LABEL[r.status] ?? { label: r.status, className: 'bg-muted text-muted-foreground' };
+              const isApprovedToPay =
+                r.status === 'PENDING_APPROVAL' &&
+                (r.paymentStatus === 'CREATED' || r.paymentStatus === 'FAILED');
+              const status = isApprovedToPay
+                ? {
+                    label: 'Approved — pay to confirm',
+                    className: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+                  }
+                : (STATUS_LABEL[r.status] ?? {
+                    label: r.status,
+                    className: 'bg-muted text-muted-foreground',
+                  });
               const paid = r.amountPaid && Number(r.amountPaid) > 0;
               return (
                 <div
@@ -172,6 +183,13 @@ const MyTickets = () => {
                   </div>
 
                   <div className="flex flex-col items-end gap-2 shrink-0">
+                    {tab !== 'cancelled' && isApprovedToPay && ev && (
+                      <Button size="sm" asChild>
+                        <Link to={`/e/${ev.slug ?? ev.id}`}>
+                          <TicketIcon className="w-4 h-4 mr-1.5" /> Pay now
+                        </Link>
+                      </Button>
+                    )}
                     {tab !== 'cancelled' && (r.status === 'REGISTERED' || r.status === 'ATTENDED') && (
                       <Button size="sm" variant="outline" onClick={() => setQrFor(r)}>
                         <QrCode className="w-4 h-4 mr-1.5" /> Ticket

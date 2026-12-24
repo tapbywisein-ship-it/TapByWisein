@@ -25,7 +25,7 @@ const GUESTS_PAGE_SIZE = 50;
 type EventRole = 'ATTENDEE' | 'VIP' | 'SPEAKER' | 'STAFF' | 'SPONSOR';
 const ROLE_OPTIONS: EventRole[] = ['ATTENDEE', 'VIP', 'SPEAKER', 'STAFF', 'SPONSOR'];
 
-const formatGuestStatus = (g: { checkedIn?: boolean; status?: string }) => {
+const formatGuestStatus = (g: { checkedIn?: boolean; status?: string; paymentStatus?: string | null }) => {
   if (g.checkedIn) {
     return {
       label: 'Checked In',
@@ -39,6 +39,12 @@ const formatGuestStatus = (g: { checkedIn?: boolean; status?: string }) => {
         className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
       };
     case 'PENDING_APPROVAL':
+      if (g.paymentStatus === 'CREATED' || g.paymentStatus === 'FAILED') {
+        return {
+          label: 'Awaiting payment',
+          className: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400',
+        };
+      }
       return {
         label: 'Pending',
         className: 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400',
