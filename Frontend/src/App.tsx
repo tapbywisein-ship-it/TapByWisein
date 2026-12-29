@@ -64,7 +64,8 @@ const ApplyCardPage = lazy(() => import("./pages/attendee/ApplyCard"));
 const CardAnalyticsPage = lazy(() => import("./pages/attendee/CardAnalytics"));
 const EventAttendeesPage = lazy(() => import("./pages/attendee/EventAttendees"));
 const PeopleIMetPage = lazy(() => import("./pages/attendee/PeopleIMet"));
-const MessagesPage = lazy(() => import("./pages/attendee/Messages"));
+// TEMP DISABLED: Messages page
+// const MessagesPage = lazy(() => import("./pages/attendee/Messages"));
 const MyTicketsPage = lazy(() => import("./pages/attendee/MyTickets"));
 const MyCalendarPage = lazy(() => import("./pages/attendee/MyCalendar"));
 const CheckInLanding = lazy(() => import("./pages/CheckInLanding"));
@@ -76,7 +77,8 @@ const OrganizerDashboard = lazy(() => import("./pages/organizer/Dashboard"));
 const CreateEventPage = lazy(() => import("./pages/organizer/CreateEvent"));
 const OrganizerEventsPage = lazy(() => import("./pages/organizer/Events"));
 const OrgEventDetail = lazy(() => import("./pages/organizer/OrgEventDetail"));
-const LeadsPage = lazy(() => import("./pages/organizer/Leads"));
+// TEMP DISABLED: Leads page
+// const LeadsPage = lazy(() => import("./pages/organizer/Leads"));
 const PayoutsPage = lazy(() => import("./pages/organizer/Payouts"));
 const AttendeeDirectoryPage = lazy(() => import("./pages/organizer/AttendeeDirectory"));
 const CheckInPage = lazy(() => import("./pages/organizer/CheckIn"));
@@ -177,7 +179,8 @@ const TITLE_BY_PREFIX: [string, string][] = [
   ["/connections", "Connections"],
   ["/network-search", "Network Search"],
   ["/people-i-met", "People I Met"],
-  ["/messages", "Messages"],
+  // TEMP DISABLED: Messages page
+  // ["/messages", "Messages"],
   ["/gamification", "FK Score"],
   ["/leaderboard", "Leaderboard"],
   ["/people", "People"],
@@ -195,7 +198,8 @@ const TITLE_BY_PREFIX: [string, string][] = [
   ["/organizer/events", "Events"],
   ["/organizer/attendees", "Attendee Directory"],
   ["/organizer/communities", "Communities"],
-  ["/organizer/leads", "Leads"],
+  // TEMP DISABLED: Leads page
+  // ["/organizer/leads", "Leads"],
   ["/organizer", "Organizer"],
   ["/admin", "Admin"],
 ];
@@ -262,8 +266,9 @@ const App = () => (
           <Route path="/connections" element={<ProtectedRoute><ConnectionsPage /></ProtectedRoute>} />
           <Route path="/people" element={<ProtectedRoute><PeopleDirectoryPage /></ProtectedRoute>} />
           <Route path="/people-i-met" element={<ProtectedRoute><PeopleIMetPage /></ProtectedRoute>} />
-          <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
-          <Route path="/messages/:id" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+          {/* TEMP DISABLED: Messages page */}
+          {/* <Route path="/messages" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} /> */}
+          {/* <Route path="/messages/:id" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} /> */}
           <Route path="/my-tickets" element={<ProtectedRoute><MyTicketsPage /></ProtectedRoute>} />
           <Route path="/my-calendar" element={<ProtectedRoute><MyCalendarPage /></ProtectedRoute>} />
           {/* Public browsing: anyone can discover/browse events + communities; joining gates to /login. */}
@@ -299,7 +304,8 @@ const App = () => (
           <Route path="/organizer/events/create" element={<CreateEventPage />} />
           <Route path="/organizer/attendees" element={<ProtectedRoute allowedRoles={['organizer', 'admin']}><AttendeeDirectoryPage /></ProtectedRoute>} />
           <Route path="/organizer/communities" element={<ProtectedRoute allowedRoles={['organizer', 'admin']}><CommunitiesPage /></ProtectedRoute>} />
-          <Route path="/organizer/leads" element={<ProtectedRoute allowedRoles={['organizer', 'admin']}><LeadsPage /></ProtectedRoute>} />
+          {/* TEMP DISABLED: Leads page */}
+          {/* <Route path="/organizer/leads" element={<ProtectedRoute allowedRoles={['organizer', 'admin']}><LeadsPage /></ProtectedRoute>} /> */}
           <Route path="/organizer/payouts" element={<ProtectedRoute allowedRoles={['organizer', 'admin']}><PayoutsPage /></ProtectedRoute>} />
           {/* Edit an existing event — reuses the create form in edit mode. Standalone
               (no event-tab chrome), so it must sit before the /:id tab layout. */}

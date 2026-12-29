@@ -307,24 +307,24 @@ export const EventBrowser = ({
       `}</style>
 
       {/* 1. DISCOVER HEADER */}
-      <div className="pt-2 px-1">
+      <div className="pt-0 sm:pt-2 px-0.5 sm:px-1">
         <motion.p 
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, ease: [0.25, 0.1, 0.25, 1] }}
-          className="font-black uppercase wordmark-premium mb-1 w-max max-w-full"
-          style={{ fontSize: 'clamp(2.2rem, 4vw, 3rem)', letterSpacing: '0.08em', paddingBottom: '0.1em' }}
+          className="font-black uppercase wordmark-premium mb-0.5 sm:mb-1 w-max max-w-full"
+          style={{ fontSize: 'clamp(1.45rem, 4vw, 3rem)', letterSpacing: '0.08em', paddingBottom: '0.05em' }}
         >
           BYWISEIN
         </motion.p>
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: "easeOut" }}>
           {/* h1 when this is the whole page; h2 under the organizer page's own h1. */}
-          <TitleTag className="text-[24px] font-[700] tracking-[-0.02em] leading-[1.2] text-[color:var(--eb-ink-700)] flex items-center gap-2">
+          <TitleTag className="text-[20px] sm:text-[24px] font-[700] tracking-[-0.02em] leading-[1.2] text-[color:var(--eb-ink-700)] flex items-center gap-1.5 sm:gap-2">
             Browse Events
             <PremiumSearchIcon />
           </TitleTag>
           {/* Fixed spacing: mt-[10px] */}
-          <p className="mt-[6px] text-[15px] font-[450] text-[color:var(--eb-ink-500)] leading-[1.5] max-w-xl">
+          <p className="mt-1 sm:mt-[6px] text-[13px] sm:text-[15px] font-[450] text-[color:var(--eb-ink-500)] leading-[1.45] max-w-xl">
             Find events, communities and people worth meeting.
           </p>
         </motion.div>
@@ -333,26 +333,26 @@ export const EventBrowser = ({
       {/* 2. SEARCH BAR - Fixed spacing: mt-[26px], Strict Height: 60px */}
       <motion.div 
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05, ease: "easeOut" }} 
-        className="mt-[26px] premium-glass-panel glass-sweep-fx rounded-[1.5rem] lg:rounded-full flex flex-col lg:flex-row items-center w-full z-20 lg:h-[60px]"
+        className="mt-4 sm:mt-[26px] premium-glass-panel glass-sweep-fx rounded-2xl lg:rounded-full flex flex-col lg:flex-row items-center w-full z-20 lg:h-[60px]"
       >
         {/* Main Search */}
-        <div className="lg:flex-1 shrink-0 flex items-center px-5 sm:px-6 h-[52px] lg:h-full group relative w-full lg:w-auto">
-          <Search className="w-[18px] h-[18px] text-[color:var(--eb-ink-700)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
+        <div className="lg:flex-1 shrink-0 flex items-center px-4 sm:px-6 h-[44px] sm:h-[52px] lg:h-full group relative w-full lg:w-auto">
+          <Search className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] text-[color:var(--eb-ink-700)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search events, topics, venues..."
-            className="w-full h-full bg-transparent border-none outline-none focus-visible:outline-none pl-3 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)] transition-colors"
+            className="w-full h-full bg-transparent border-none outline-none focus-visible:outline-none pl-2.5 sm:pl-3 text-base sm:text-[14px] font-[500] text-[color:var(--eb-ink-900)] placeholder:text-[color:var(--eb-ink-700)] focus:placeholder:text-[color:var(--eb-ink-800)] transition-colors"
           />
-          <div className="absolute inset-0 border-[1.5px] border-transparent group-focus-within:border-[#3B82F6]/30 rounded-[1.5rem] lg:rounded-full pointer-events-none transition-colors opacity-0 group-focus-within:opacity-100 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.05)]" />
+          <div className="absolute inset-0 border-[1.5px] border-transparent group-focus-within:border-[#3B82F6]/30 rounded-2xl lg:rounded-full pointer-events-none transition-colors opacity-0 group-focus-within:opacity-100 shadow-[inset_0_0_0_1px_rgba(59,130,246,0.05)]" />
         </div>
         
         {/* Divider */}
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Location */}
-        <div className="w-full lg:w-[190px] shrink-0 flex items-center px-5 h-[52px] lg:h-full group relative">
-          <MapPin className="w-[18px] h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
+        <div className="w-full lg:w-[190px] shrink-0 flex items-center px-4 sm:px-5 h-[44px] sm:h-[52px] lg:h-full group relative">
+          <MapPin className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors" />
           <input
             value={city}
             onChange={(e) => setCity(e.target.value)}
@@ -364,8 +364,8 @@ export const EventBrowser = ({
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Date */}
-        <div className="w-full lg:w-[170px] shrink-0 flex items-center px-5 h-[52px] lg:h-full group relative">
-          <Calendar className="w-[18px] h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors mr-2" />
+        <div className="w-full lg:w-[170px] shrink-0 flex items-center px-4 sm:px-5 h-[44px] sm:h-[52px] lg:h-full group relative">
+          <Calendar className="w-[16px] h-[16px] sm:w-[18px] sm:h-[18px] text-[color:var(--eb-ink-500)] group-focus-within:text-[#2563EB] shrink-0 transition-colors mr-2" />
           <input
             type="date"
             value={dateFrom}
@@ -377,14 +377,14 @@ export const EventBrowser = ({
         <div className="w-full h-px lg:w-px lg:h-[32px] bg-gradient-to-r lg:bg-gradient-to-b from-transparent via-[color:var(--eb-line)] to-transparent self-center opacity-70" />
         
         {/* Price Toggles */}
-        <div className="flex items-center gap-1 px-2 py-2 lg:py-0 h-[56px] lg:h-full w-full lg:w-auto">
+        <div className="flex items-center gap-1 px-2 py-1.5 lg:py-0 h-[48px] sm:h-[56px] lg:h-full w-full lg:w-auto">
           {(['', 'free', 'paid'] as const).map((p) => {
             const active = priceFilter === p;
             return (
               <button
                 key={p || 'all'}
                 onClick={() => setPriceFilter(p)}
-                className={`flex-1 lg:flex-none px-3 sm:px-[22px] py-[10px] text-[13px] font-[600] rounded-full transition-all ${
+                className={`flex-1 lg:flex-none px-3 sm:px-[22px] py-2 sm:py-[10px] text-[12px] sm:text-[13px] font-[600] rounded-full transition-all ${
                   active 
                     ? 'bg-gradient-to-b from-[#3B82F6] to-[#2563EB] text-white shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-[#1D4ED8]' 
                     : 'text-[color:var(--eb-ink-700)] hover:text-[color:var(--eb-ink-900)] hover:bg-[color:var(--eb-surface)] border border-transparent'
@@ -398,23 +398,23 @@ export const EventBrowser = ({
       </motion.div>
 
       {/* 3. CATEGORIES - Fixed spacing: mt-[22px] */}
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.10 }} className="mt-[22px] w-full overflow-hidden z-10 px-1">
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.10 }} className="mt-4 sm:mt-[22px] w-full overflow-hidden z-10 px-0.5 sm:px-1">
         {/* Phones: one row you swipe. Wider screens: wrap onto more lines so no chip is cut off. */}
-        <div className="flex gap-[14px] overflow-x-auto pt-1 pb-4 hide-scroll snap-x md:flex-wrap md:overflow-visible">
+        <div className="flex gap-2.5 sm:gap-[14px] overflow-x-auto pt-1 pb-2.5 sm:pb-4 hide-scroll snap-x md:flex-wrap md:overflow-visible">
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(active ? '' : cat.id)}
-                className={`premium-glass-chip snap-start shrink-0 flex items-center gap-2.5 px-[18px] py-[10px] rounded-[14px] group ${
+                className={`premium-glass-chip snap-start shrink-0 flex items-center gap-2 sm:gap-2.5 px-3.5 py-2 sm:px-[18px] sm:py-[10px] rounded-xl sm:rounded-[14px] group ${
                   active 
                     ? 'bg-[color:var(--eb-surface)] border-[#3B82F6]/40 shadow-[inset_0_1px_2px_rgba(255,255,255,0.9)] text-[#2563EB]' 
                     : 'text-[color:var(--eb-ink-800)]'
                 }`}
               >
-                <cat.icon className={`w-[16px] h-[16px] transition-colors ${active ? 'text-[#2563EB]' : 'text-[color:var(--eb-ink-500)] group-hover:text-[#2563EB]'}`} />
-                <span className={`text-[14px] font-[600] transition-colors ${active ? 'text-[#2563EB]' : 'text-[color:var(--eb-ink-800)] group-hover:text-[color:var(--eb-ink-900)]'}`}>
+                <cat.icon className={`w-[14px] h-[14px] sm:w-[16px] sm:h-[16px] transition-colors ${active ? 'text-[#2563EB]' : 'text-[color:var(--eb-ink-500)] group-hover:text-[#2563EB]'}`} />
+                <span className={`text-[13px] sm:text-[14px] font-[600] transition-colors ${active ? 'text-[#2563EB]' : 'text-[color:var(--eb-ink-800)] group-hover:text-[color:var(--eb-ink-900)]'}`}>
                   {cat.label}
                 </span>
               </button>

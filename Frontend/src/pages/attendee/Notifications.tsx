@@ -42,9 +42,9 @@ const NotificationsPage = () => {
   return (
     <PortalLayout>
       <div className="space-y-6 pb-24 md:pb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-semibold text-foreground">Notifications</h1>
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">Notifications</h1>
             {unreadCount > 0 && (
               <span className="w-6 h-6 rounded-full bg-primary text-[10px] font-bold text-primary-foreground flex items-center justify-center">
                 {unreadCount > 9 ? '9+' : unreadCount}

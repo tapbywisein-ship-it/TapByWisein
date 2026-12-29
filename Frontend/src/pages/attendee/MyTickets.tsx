@@ -81,8 +81,8 @@ const MyTickets = () => {
     <PortalLayout>
       <div className="max-w-3xl mx-auto space-y-6">
         <div>
-          <h1 className="text-3xl font-semibold text-foreground">My Tickets</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">My Tickets</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Every event you've registered for, with your QR ticket ready anytime.
           </p>
         </div>
@@ -153,7 +153,7 @@ const MyTickets = () => {
               return (
                 <div
                   key={r.id}
-                  className="rounded-xl border border-border bg-card p-4 flex items-start justify-between gap-4"
+                  className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4"
                 >
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -182,7 +182,7 @@ const MyTickets = () => {
                     </p>
                   </div>
 
-                  <div className="flex flex-col items-end gap-2 shrink-0">
+                  <div className="flex flex-row flex-wrap sm:flex-col items-center sm:items-end gap-2 w-full sm:w-auto shrink-0 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-border/60">
                     {tab !== 'cancelled' && isApprovedToPay && ev && (
                       <Button size="sm" asChild>
                         <Link to={`/e/${ev.slug ?? ev.id}`}>

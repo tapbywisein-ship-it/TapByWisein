@@ -59,8 +59,8 @@ const PeopleIMetPage = () => {
         </Button>
 
         <header>
-          <h1 className="text-3xl font-semibold text-foreground">People I met</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">People I met</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Your network, grouped by where you connected.
           </p>
         </header>

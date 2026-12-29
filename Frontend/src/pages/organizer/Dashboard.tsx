@@ -30,7 +30,8 @@ import { formatAmount as formatINR } from '@/lib/currency';
 const ORGANIZER_QUICK_ACTIONS = [
   { label: 'Create new event',   to: '/organizer/events/create', icon: Plus,        desc: 'Publish a new meetup or conference' },
   { label: 'View attendees',      to: '/organizer/attendees',     icon: Users,       desc: 'Manage registrations & check-ins' },
-  { label: 'Manage leads',        to: '/organizer/leads',         icon: BarChart3,   desc: 'Review networking connections' },
+  // TEMP DISABLED: Leads page
+  // { label: 'Manage leads',        to: '/organizer/leads',         icon: BarChart3,   desc: 'Review networking connections' },
   { label: 'Payouts & earnings',  to: '/organizer/payouts',       icon: IndianRupee, desc: 'Track ticket sales & payments' },
 ] as const;
 

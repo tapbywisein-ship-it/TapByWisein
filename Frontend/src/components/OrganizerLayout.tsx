@@ -36,13 +36,15 @@ const navItems = [
   // TEMP DISABLED: Communities page
   // { label: 'Communities',   icon: Boxes,           path: '/organizer/communities' },
   { label: 'Attendees',     icon: Users,           path: '/organizer/attendees' },
-  { label: 'Leads',         icon: Download,        path: '/organizer/leads' },
+  // TEMP DISABLED: Leads page
+  // { label: 'Leads',         icon: Download,        path: '/organizer/leads' },
   { label: 'Payouts',       icon: Wallet,          path: '/organizer/payouts' },
   // TEMP DISABLED: Connect & Connections pages
   // { label: 'Connect',       icon: Scan,            path: '/connect' },
   // { label: 'Connections',   icon: Network,         path: '/connections' },
   // Messages and FK Score already work for organizers; they just weren't linked.
-  { label: 'Messages',      icon: MessageCircle,   path: '/messages' },
+  // TEMP DISABLED: Messages page
+  // { label: 'Messages',      icon: MessageCircle,   path: '/messages' },
   { label: 'My Tickets',    icon: Ticket,          path: '/my-tickets' },
   { label: 'FK Score',      icon: Trophy,          path: '/gamification' },
   { label: 'Tap Card',      icon: QrCode,          path: '/apply-card' },

@@ -214,13 +214,13 @@ const AttendeeDashboard = () => {
               Welcome back, {user?.name || user?.username || user?.email?.split('@')[0] || 'there'}
             </h1>
           </div>
-          <div className="self-start sm:self-auto shrink-0 flex items-center gap-2">
+          <div className="hidden md:flex shrink-0 items-center gap-2">
             {/* Phones already have profile and the bell in the top bar, so only show them here on wider screens. */}
             <Link
               to="/profile"
               aria-label="My profile"
               title="My profile"
-              className="hidden md:inline-flex w-9 h-9 items-center justify-center rounded-xl border border-border overflow-hidden bg-muted text-foreground text-sm font-semibold hover:border-primary/50 transition-colors"
+              className="inline-flex w-9 h-9 items-center justify-center rounded-xl border border-border overflow-hidden bg-muted text-foreground text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               {user?.photoUrl || user?.avatar ? (
                 <img
@@ -234,15 +234,7 @@ const AttendeeDashboard = () => {
                 (user?.name?.[0] ?? 'U').toUpperCase()
               )}
             </Link>
-            <NotificationBell className="hidden md:inline-flex rounded-xl border border-border" />
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5 rounded-xl h-9"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2 className="w-3.5 h-3.5" /> Share Card
-            </Button>
+            <NotificationBell className="inline-flex rounded-xl border border-border" />
           </div>
         </motion.div>
 
