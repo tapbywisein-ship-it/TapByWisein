@@ -37,8 +37,8 @@ const PeopleDirectory = () => {
     <PortalLayout>
       <div className="max-w-5xl mx-auto space-y-6 pb-24 md:pb-8">
         <div>
-          <h1 className="text-3xl font-semibold text-foreground">People</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">People</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Founders and attendees on TapByWisein you can connect with.
           </p>
         </div>

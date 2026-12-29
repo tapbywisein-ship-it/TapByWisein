@@ -35,9 +35,9 @@ const navItems: Array<{ label: string; icon: LucideIcon; path: string; badge?: '
   { label: 'Dashboard',     icon: LayoutDashboard, path: '/dashboard' },
   { label: 'Events',        icon: Calendar,        path: '/events' },
   { label: 'My Calendars',  icon: CalendarDays,    path: '/my-calendar' },
-  // TEMP DISABLED: Connect, Connections, Communities pages
+  // TEMP DISABLED: Connect, Connections, Communities, Messages pages
   // { label: 'Connect',       icon: Scan,            path: '/connect',        badge: 'connect' as const },
-  { label: 'Messages',      icon: MessageCircle,   path: '/messages',       badge: 'messages' as const },
+  // { label: 'Messages',      icon: MessageCircle,   path: '/messages',       badge: 'messages' as const },
   // { label: 'Connections',   icon: Users,           path: '/connections' },
   // { label: 'Communities',   icon: Boxes,           path: '/communities' },
   { label: 'My Tickets',    icon: Ticket,          path: '/my-tickets' },
@@ -220,7 +220,8 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
                 <Search className="w-4 h-4" />
               </button>
               <ThemeToggle />
-              <Link
+              {/* TEMP DISABLED: Messages page */}
+              {/* <Link
                 to="/messages"
                 aria-label="Messages"
                 className="relative inline-flex w-9 h-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -231,7 +232,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
                     {unreadMessages > 9 ? '9+' : unreadMessages}
                   </span>
                 )}
-              </Link>
+              </Link> */}
               <NotificationBell />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -247,33 +248,36 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
                     )}
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="flex flex-col gap-0.5">
-                    <span className="text-sm font-semibold text-foreground">{user?.name || 'Member'}</span>
-                    <span className="text-xs text-muted-foreground font-normal">FK Score · {user?.fkScore ?? 0}</span>
+                <DropdownMenuContent align="end" className="w-56 p-1.5 rounded-2xl bg-white dark:bg-zinc-950 border border-border shadow-lg ring-1 ring-black/5 dark:ring-white/10">
+                  <DropdownMenuLabel className="flex flex-col gap-0.5 px-2.5 py-2">
+                    <span className="text-sm font-semibold text-foreground truncate">{user?.name || 'Member'}</span>
+                    <span className="text-xs text-foreground/70 font-medium">
+                      FK Score · <span className="text-primary font-semibold">{user?.fkScore ?? 0}</span>
+                    </span>
                   </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link to="/profile"><UserIcon className="w-4 h-4 mr-2" /> Profile</Link>
+                  <DropdownMenuSeparator className="my-1 bg-border" />
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/profile"><UserIcon className="w-4 h-4 text-foreground/70" /> Profile</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/connections"><Users className="w-4 h-4 mr-2" /> Connections</Link>
+                  {/* TEMP DISABLED: Connections & Communities pages */}
+                  {/* <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/connections"><Users className="w-4 h-4 text-foreground/70" /> Connections</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/communities"><Boxes className="w-4 h-4 mr-2" /> Communities</Link>
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/communities"><Boxes className="w-4 h-4 text-foreground/70" /> Communities</Link>
+                  </DropdownMenuItem> */}
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/my-tickets"><Ticket className="w-4 h-4 text-foreground/70" /> My Tickets</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/my-tickets"><Ticket className="w-4 h-4 mr-2" /> My Tickets</Link>
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/gamification"><Trophy className="w-4 h-4 text-foreground/70" /> Achievements</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/gamification"><Trophy className="w-4 h-4 mr-2" /> Achievements</Link>
+                  <DropdownMenuItem asChild className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-foreground">
+                    <Link to="/apply-card"><QrCode className="w-4 h-4 text-foreground/70" /> Tap Card</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/apply-card"><QrCode className="w-4 h-4 mr-2" /> Tap Card</Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setSignOutOpen(true)} className="text-destructive focus:text-destructive">
-                    <LogOut className="w-4 h-4 mr-2" /> Sign out
+                  <DropdownMenuSeparator className="my-1 bg-border" />
+                  <DropdownMenuItem onSelect={() => setSignOutOpen(true)} className="rounded-xl px-2.5 py-2 cursor-pointer gap-2.5 font-medium text-destructive focus:text-destructive focus:bg-destructive/10">
+                    <LogOut className="w-4 h-4" /> Sign out
                   </DropdownMenuItem>
                   {/* TEMP MOVED: Sign out now opens confirmation dialog */}
                   {/* <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive">

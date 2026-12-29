@@ -55,8 +55,8 @@ const GamificationPage = () => {
 
   return (
     <PortalLayout>
-      <div className="space-y-6 pb-24 md:pb-8">
-        <h1 className="text-3xl font-semibold text-foreground">FK Score & Badges</h1>
+      <div className="space-y-6 pb-8">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">FK Score & Badges</h1>
         {scoreError && (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <span className="flex items-center gap-2.5">
@@ -161,7 +161,7 @@ const GamificationPage = () => {
             <span className="text-xs text-muted-foreground">{earnedBadges.length} earned</span>
           </div>
           {badgesLoading ? (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {[...Array(6)].map((_, i) => (
                 <div key={i} className="h-24 rounded-xl bg-muted/50 animate-pulse" />
               ))}
@@ -172,7 +172,7 @@ const GamificationPage = () => {
               <p className="text-sm text-muted-foreground">No badges yet. Start attending events!</p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
               {earnedBadges.map((badge, i) => {
                 const Icon = ICON_MAP[badge.icon] ?? Trophy;
                 const isNew = newBadgeIds.has(badge.id);

@@ -83,7 +83,7 @@ const MessagesPage = () => {
 
   return (
     <PortalLayout>
-      <div className="flex h-[calc(100vh-12rem)] gap-4 pb-24 md:pb-8">
+      <div className="flex h-[calc(100dvh-11rem)] md:h-[calc(100dvh-6.5rem)] gap-4">
         {/* Sidebar */}
         <aside
           className={`${

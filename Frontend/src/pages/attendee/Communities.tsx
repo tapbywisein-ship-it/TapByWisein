@@ -107,8 +107,8 @@ const CommunitiesPage = () => {
       <div className="space-y-6 pb-24 md:pb-8">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-3xl font-semibold text-foreground">Communities</h1>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">Communities</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
               Discover and join communities. Share them or invite your connections.
             </p>
           </div>

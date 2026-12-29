@@ -81,39 +81,39 @@ const ConnectionsPage = () => {
             </button>
           </div>
         )}
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <h1 className="text-3xl font-semibold text-foreground">Connections</h1>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-foreground">Connections</h1>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               onClick={() => navigate('/network-search')}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+              className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors shrink-0"
               title="Search across your whole network"
             >
               <Sparkles className="w-3.5 h-3.5" /> Network search
             </button>
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="pl-9 h-8 text-sm w-44"
+                className="pl-9 h-8 text-base sm:text-sm w-full sm:w-44"
               />
             </div>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 p-1 bg-card border border-border rounded-card shadow-card-xs rounded-xl">
+        <div className="flex gap-1 p-1 bg-card border border-border rounded-xl shadow-card-xs">
           <button
             onClick={() => setTab('all')}
-            className={`flex-1 py-2 rounded-lg text-xs font-medium transition-all ${tab === 'all' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            className={`flex-1 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all ${tab === 'all' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
           >
             My Connections ({connections.length})
           </button>
           <button
             onClick={() => setTab('pending')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all ${tab === 'pending' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all ${tab === 'pending' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
           >
             Requests
             {pendingCount > 0 && (
@@ -124,7 +124,7 @@ const ConnectionsPage = () => {
           </button>
           <button
             onClick={() => setTab('followups')}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all ${tab === 'followups' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-1.5 rounded-lg text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all ${tab === 'followups' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}
           >
             Follow-ups
             {dueCount > 0 && (
